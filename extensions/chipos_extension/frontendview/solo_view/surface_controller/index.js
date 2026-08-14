@@ -42,6 +42,7 @@ export function initializeSoloSurfaceController({ artifactRegion, bus, historyRe
 			duration: Number(message?.data?.duration || 0),
 			mode: message?.data?.mode === 'solo' ? 'solo' : 'ide',
 			reduceMotion: !!message?.data?.reduceMotion,
+			startTime: Number(message?.data?.startTime || 0),
 			transitionId: String(message?.data?.transitionId || ''),
 			viewportHeight: Number(message?.data?.viewportHeight || 0),
 			viewportWidth: Number(message?.data?.viewportWidth || 0),

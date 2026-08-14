@@ -35,6 +35,7 @@ type SurfaceModeCommand = 'ide' | 'solo' | 'toggleHistory' | 'toggleArtifact' | 
   readonly mode?: 'ide' | 'solo' | 'toggleHistory' | 'toggleArtifact';
   readonly phase?: SurfaceTransitionPhase;
   readonly reduceMotion?: boolean;
+  readonly startTime?: number;
   readonly transitionId?: string;
   readonly viewportHeight?: number;
   readonly viewportWidth?: number;
@@ -219,6 +220,7 @@ export class ChatPanelProvider implements vscode.WebviewViewProvider {
       duration: typeof command === 'object' ? Math.max(0, Number(command.duration || 0)) : 0,
       mode: targetMode,
       reduceMotion: typeof command === 'object' && !!command.reduceMotion,
+      startTime: typeof command === 'object' && Number.isFinite(command.startTime) ? Math.max(0, Number(command.startTime)) : 0,
       transitionId,
       viewportHeight,
       viewportWidth,

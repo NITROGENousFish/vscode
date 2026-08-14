@@ -42,6 +42,12 @@ export function createSurfaceTransition({ layout, prepareSolo }) {
 		});
 	}
 
+	function waitForStart(startTime) {
+		const target = Number(startTime || 0);
+		const delay = Number.isFinite(target) ? Math.max(0, target - Date.now()) : 0;
+		return delay ? new Promise(resolve => setTimeout(resolve, delay)) : Promise.resolve();
+	}
+
 	function translateX(offset) {
 		return `translate3d(${Math.round(offset)}px, 0, 0)`;
 	}
@@ -110,6 +116,10 @@ export function createSurfaceTransition({ layout, prepareSolo }) {
 				frame.target.style.setProperty('transform', frame.to.transform);
 				frame.target.style.setProperty('clip-path', frame.to.clipPath);
 			}
+			return;
+		}
+		await waitForStart(options.startTime);
+		if (String(options.transitionId || '') !== activeTransition) {
 			return;
 		}
 

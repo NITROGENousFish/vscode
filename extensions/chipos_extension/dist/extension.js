@@ -5624,6 +5624,7 @@ var ChatPanelProvider = class _ChatPanelProvider {
       duration: typeof command === "object" ? Math.max(0, Number(command.duration || 0)) : 0,
       mode: targetMode,
       reduceMotion: typeof command === "object" && !!command.reduceMotion,
+      startTime: typeof command === "object" && Number.isFinite(command.startTime) ? Math.max(0, Number(command.startTime)) : 0,
       transitionId,
       viewportHeight,
       viewportWidth

@@ -7831,6 +7831,11 @@ ${content}</tr>
         requestAnimationFrame(() => requestAnimationFrame(resolve));
       });
     }
+    function waitForStart(startTime) {
+      const target = Number(startTime || 0);
+      const delay = Number.isFinite(target) ? Math.max(0, target - Date.now()) : 0;
+      return delay ? new Promise((resolve) => setTimeout(resolve, delay)) : Promise.resolve();
+    }
     function translateX(offset) {
       return `translate3d(${Math.round(offset)}px, 0, 0)`;
     }
@@ -7892,6 +7897,10 @@ ${content}</tr>
         }
         return;
       }
+      await waitForStart(options2.startTime);
+      if (String(options2.transitionId || "") !== activeTransition) {
+        return;
+      }
       activeAnimations = preparedFrames.map((frame) => frame.target.animate([
         { clipPath: frame.from.clipPath, transform: frame.from.transform },
         { clipPath: frame.to.clipPath, transform: frame.to.transform }
@@ -7950,6 +7959,7 @@ ${content}</tr>
         duration: Number(message?.data?.duration || 0),
         mode: message?.data?.mode === "solo" ? "solo" : "ide",
         reduceMotion: !!message?.data?.reduceMotion,
+        startTime: Number(message?.data?.startTime || 0),
         transitionId: String(message?.data?.transitionId || ""),
         viewportHeight: Number(message?.data?.viewportHeight || 0),
         viewportWidth: Number(message?.data?.viewportWidth || 0)

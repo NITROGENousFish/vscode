@@ -25,6 +25,9 @@ import { ILifecycleService } from '../../../../services/lifecycle/common/lifecyc
 import { CHIPOS_SOLO_TRANSITION_DURATION, ChipOSSoloHostTransition, IChipOSSoloHostBounds, IChipOSSoloNativePart } from './chipOSSoloHostTransition.js';
 
 const CHIPOS_TOGGLE_INLINE_SOLO_COMMAND_ID = 'workbench.action.chipos.toggleInlineSolo';
+// Give the extension-host relay enough lead time to arm the Webview animation
+// so its first frame lands with the native Workbench Parts.
+const CHIPOS_SOLO_TRANSITION_START_DELAY = 48;
 const CHIPOS_SOLO_ARTIFACT_TOOL_COMMAND_ID = 'workbench.action.chipos.soloArtifactTool';
 const CHIPOS_SOLO_ARTIFACT_LAYOUT_COMMAND_ID = 'workbench.action.chipos.soloArtifactLayout';
 const CHIPOS_SOLO_ARTIFACT_TOOL_MENU_COMMAND_ID = 'workbench.action.chipos.soloArtifactToolMenu';
@@ -735,6 +738,7 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 			[Parts.STATUSBAR_PART, 'down'],
 			[Parts.ACTIVITYBAR_PART, 'left'],
 			[Parts.SIDEBAR_PART, 'left'],
+			[Parts.EDITOR_PART, 'left'],
 			[Parts.PANEL_PART, 'left'],
 		] as const) {
 			const element = this.layoutService.getContainer(mainWindow, part);
@@ -766,13 +770,15 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 			: undefined;
 		let panelGuard: DisposableStore | undefined;
 		let committed = false;
-		const sendSurfacePhase = (phase: 'prepare' | 'animate' | 'commit', conversationBounds?: IChipOSSoloHostBounds) => this.commandService.executeCommand('chipos.setSurfaceMode', {
+		const reduceMotion = this.soloHostTransition.isMotionReduced();
+		const sendSurfacePhase = (phase: 'prepare' | 'animate' | 'commit', conversationBounds?: IChipOSSoloHostBounds, startTime?: number) => this.commandService.executeCommand('chipos.setSurfaceMode', {
 			conversationBounds,
 			conversationWidth: Math.max(1, this.soloConversationWidth),
 			duration: CHIPOS_SOLO_TRANSITION_DURATION,
 			mode: targetMode,
 			phase,
-			reduceMotion: this.soloHostTransition.isMotionReduced(),
+			reduceMotion,
+			startTime,
 			transitionId,
 			viewportHeight: Math.max(1, mainWindow.innerHeight),
 			viewportWidth: Math.max(760, mainWindow.innerWidth),
@@ -825,9 +831,10 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 				if (hostHandle) {
 					this.soloHostTransition.reveal(hostHandle);
 				}
+				const startTime = reduceMotion ? undefined : Date.now() + CHIPOS_SOLO_TRANSITION_START_DELAY;
 				await Promise.all([
-					sendSurfacePhase('animate', sourceBounds),
-					this.soloHostTransition.playNativeParts(),
+					sendSurfacePhase('animate', sourceBounds, startTime),
+					this.soloHostTransition.playNativeParts(startTime),
 				]);
 
 				// The fixed Webview now covers the window. Commit native Workbench
@@ -892,9 +899,10 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 				if (hostHandle) {
 					this.soloHostTransition.reveal(hostHandle);
 				}
+				const startTime = reduceMotion ? undefined : Date.now() + CHIPOS_SOLO_TRANSITION_START_DELAY;
 				await Promise.all([
-					sendSurfacePhase('animate', targetBounds),
-					this.soloHostTransition.playNativeParts(),
+					sendSurfacePhase('animate', targetBounds, startTime),
+					this.soloHostTransition.playNativeParts(startTime),
 				]);
 				if (hostHandle) {
 					this.soloHostTransition.dock(hostHandle, targetBounds);

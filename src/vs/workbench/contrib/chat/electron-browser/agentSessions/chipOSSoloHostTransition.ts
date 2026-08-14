@@ -8,7 +8,7 @@ import { mainWindow } from '../../../../../base/browser/window.js';
 import { Disposable } from '../../../../../base/common/lifecycle.js';
 import { IAccessibilityService } from '../../../../../platform/accessibility/common/accessibility.js';
 
-export const CHIPOS_SOLO_TRANSITION_DURATION = 180;
+export const CHIPOS_SOLO_TRANSITION_DURATION = 240;
 const CHIPOS_SOLO_TRANSITION_EASING = 'cubic-bezier(0.2, 0, 0, 1)';
 
 export interface IChipOSSoloHostBounds {
@@ -140,9 +140,12 @@ export class ChipOSSoloHostTransition extends Disposable {
 		}
 	}
 
-	async playNativeParts(): Promise<void> {
+	async playNativeParts(startTime?: number): Promise<void> {
 		if (!this.activePartAnimations.length) {
 			return;
+		}
+		if (startTime) {
+			await new Promise<void>(resolve => mainWindow.setTimeout(resolve, Math.max(0, startTime - Date.now())));
 		}
 		for (const animation of this.activePartAnimations) {
 			animation.play();
