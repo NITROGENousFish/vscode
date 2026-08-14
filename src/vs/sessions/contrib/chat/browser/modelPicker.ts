@@ -141,6 +141,9 @@ export class ModelPicker extends Disposable {
 	 */
 	private _shouldShowPicker(): boolean {
 		const state = this._selectionModel.state.get();
+		if (!state.options.showModelPicker) {
+			return false;
+		}
 		if (state.models.length > 0) {
 			return true;
 		}

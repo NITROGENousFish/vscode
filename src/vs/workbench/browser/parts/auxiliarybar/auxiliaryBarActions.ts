@@ -35,6 +35,7 @@ export class ToggleAuxiliaryBarAction extends Action2 {
 		super({
 			id: ToggleAuxiliaryBarAction.ID,
 			title: ToggleAuxiliaryBarAction.LABEL,
+			precondition: ContextKeyExpr.not('chiposInlineSoloMode'),
 			toggled: {
 				condition: SecondarySideBarVisibleContext,
 				title: localize('closeSecondarySideBar', 'Hide Secondary Side Bar'),
@@ -55,6 +56,7 @@ export class ToggleAuxiliaryBarAction extends Action2 {
 				{
 					id: MenuId.LayoutControlMenuSubmenu,
 					group: '0_workbench_layout',
+					when: ContextKeyExpr.not('chiposInlineSoloMode'),
 					order: 1
 				},
 				{
@@ -81,7 +83,10 @@ MenuRegistry.appendMenuItem(MenuId.AuxiliaryBarTitle, {
 	},
 	group: 'navigation',
 	order: 2,
-	when: ContextKeyExpr.equals(`config.${LayoutSettings.ACTIVITY_BAR_LOCATION}`, ActivityBarPosition.DEFAULT)
+	when: ContextKeyExpr.and(
+		ContextKeyExpr.equals(`config.${LayoutSettings.ACTIVITY_BAR_LOCATION}`, ActivityBarPosition.DEFAULT),
+		ContextKeyExpr.not('chiposInlineSoloMode')
+	)
 });
 
 registerAction2(class extends Action2 {
@@ -90,7 +95,7 @@ registerAction2(class extends Action2 {
 			id: 'workbench.action.closeAuxiliaryBar',
 			title: localize2('closeSecondarySideBar', 'Hide Secondary Side Bar'),
 			category: Categories.View,
-			precondition: AuxiliaryBarVisibleContext,
+			precondition: ContextKeyExpr.and(AuxiliaryBarVisibleContext, ContextKeyExpr.not('chiposInlineSoloMode')),
 			f1: true,
 		});
 	}
@@ -141,6 +146,7 @@ MenuRegistry.appendMenuItems([
 			},
 			when: ContextKeyExpr.and(
 				IsAuxiliaryWindowContext.negate(),
+				ContextKeyExpr.not('chiposInlineSoloMode'),
 				ContextKeyExpr.or(
 					ContextKeyExpr.equals('config.workbench.layoutControl.type', 'toggles'),
 					ContextKeyExpr.equals('config.workbench.layoutControl.type', 'both')),
@@ -160,6 +166,7 @@ MenuRegistry.appendMenuItems([
 			},
 			when: ContextKeyExpr.and(
 				IsAuxiliaryWindowContext.negate(),
+				ContextKeyExpr.not('chiposInlineSoloMode'),
 				ContextKeyExpr.or(
 					ContextKeyExpr.equals('config.workbench.layoutControl.type', 'toggles'),
 					ContextKeyExpr.equals('config.workbench.layoutControl.type', 'both')),
@@ -261,10 +268,11 @@ class ToggleMaximizedAuxiliaryBar extends Action2 {
 	static readonly ID = 'workbench.action.toggleMaximizedAuxiliaryBar';
 
 	constructor() {
-		super({
+			super({
 			id: ToggleMaximizedAuxiliaryBar.ID,
 			title: localize2('toggleMaximizedAuxiliaryBar', 'Toggle Maximized Secondary Side Bar'),
 			tooltip: localize('maximizeAuxiliaryBarTooltip2', "Maximize Secondary Side Bar"),
+			precondition: ContextKeyExpr.not('chiposInlineSoloMode'),
 			f1: true,
 			category: Categories.View,
 			icon: maximizeIcon,
@@ -276,6 +284,7 @@ class ToggleMaximizedAuxiliaryBar extends Action2 {
 				id: MenuId.AuxiliaryBarTitle,
 				group: 'navigation',
 				order: 1,
+				when: ContextKeyExpr.not('chiposInlineSoloMode'),
 			}
 		});
 	}

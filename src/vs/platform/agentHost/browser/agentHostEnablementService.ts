@@ -10,6 +10,7 @@ import { IConfigurationService } from '../../configuration/common/configuration.
 import { ChatAIDisabledSettingId } from '../../chat/common/chatSettings.js';
 import { IContextKey, IContextKeyService } from '../../contextkey/common/contextkey.js';
 import { InstantiationType, registerSingleton } from '../../instantiation/common/extensions.js';
+import { IProductService } from '../../product/common/productService.js';
 import { AGENT_HOST_ENABLED_CONTEXT_KEY, IAgentHostEnablementService } from '../common/agentHostEnablementService.js';
 
 export class AgentHostEnablementService extends Disposable implements IAgentHostEnablementService {
@@ -58,8 +59,12 @@ class BrowserAgentHostEnablementService extends AgentHostEnablementService {
 	constructor(
 		@IConfigurationService configurationService: IConfigurationService,
 		@IContextKeyService contextKeyService: IContextKeyService,
+		@IProductService productService: IProductService,
 	) {
-		super(!isWeb, configurationService, contextKeyService);
+		// Chip OS supplies its own bundled agent runtime. Keeping the upstream
+		// Agent Host disabled avoids starting Copilot/Claude providers beside the
+		// product's ChipOS provider while preserving the default Code OSS path.
+		super(!isWeb && !productService.chipOSWelcome, configurationService, contextKeyService);
 	}
 }
 

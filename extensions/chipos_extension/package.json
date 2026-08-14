@@ -1,0 +1,325 @@
+{
+  "name": "chipos",
+  "displayName": "ChipOS - AI Hardware Development Agent",
+  "description": "AI-powered hardware development agent for RTL design, verification, and debugging inside VS Code.",
+  "version": "0.1.0",
+  "publisher": "chipos",
+  "private": true,
+  "license": "MIT",
+  "engines": {
+    "vscode": "^1.85.0",
+    "node": ">=24.18.0 <25"
+  },
+  "categories": [
+    "Other",
+    "Programming Languages"
+  ],
+  "keywords": [
+    "verilog",
+    "rtl",
+    "eda",
+    "hardware",
+    "ai",
+    "agent"
+  ],
+  "activationEvents": [
+    "onStartupFinished"
+  ],
+  "extensionKind": [
+    "workspace"
+  ],
+  "main": "./dist/entry.js",
+  "enabledApiProposals": [
+    "agentSessionsWorkspace",
+    "chatProvider",
+    "chatSessionsProvider"
+  ],
+  "contributes": {
+    "configurationDefaults": {
+      "chat.artifacts.enabled": true
+    },
+    "languageModelChatProviders": [
+      {
+        "vendor": "chipos",
+        "displayName": "ChipOS Backend",
+        "when": "isSessionsWindow"
+      }
+    ],
+    "commands": [
+      {
+        "command": "chipos.openChat",
+        "title": "ChipOS: Open Chat Panel",
+        "icon": "$(comment-discussion)"
+      },
+      {
+        "command": "chipos.disconnect",
+        "title": "ChipOS: Disconnect"
+      },
+      {
+        "command": "chipos.stopTask",
+        "title": "ChipOS: Stop Current Task",
+        "icon": "$(debug-stop)"
+      },
+      {
+        "command": "chipos.newSession",
+        "title": "新建会话",
+        "icon": "$(add)"
+      },
+      {
+        "command": "chipos.sessionHistory",
+        "title": "会话历史",
+        "icon": "$(history)"
+      },
+      {
+        "command": "chipos.openSettings",
+        "title": "设置",
+        "icon": "$(gear)"
+      },
+      {
+        "command": "chipos.openMcpSettings",
+        "title": "MCP Servers",
+        "icon": "$(plug)"
+      },
+      {
+        "command": "chipos.clearHistory",
+        "title": "清理当前对话",
+        "icon": "$(clear-all)"
+      },
+      {
+        "command": "chipos.closeAllSessions",
+        "title": "关闭所有会话"
+      },
+      {
+        "command": "chipos.addToChat",
+        "title": "ChipOS: Add to Chat",
+        "icon": "$(comment-discussion)"
+      },
+      {
+        "command": "chipos.openSoloArtifactTools",
+        "title": "ChipOS: Open Solo Artifact Tools & Preview",
+        "icon": "$(tools)"
+      },
+      {
+        "command": "chipos.closeSoloArtifactTools",
+        "title": "ChipOS: Close Solo Artifact Tools & Preview"
+      },
+      {
+        "command": "chipos.solo.confirm",
+        "title": "ChipOS Solo: Confirm Agent Action"
+      },
+      {
+        "command": "chipos.solo.configureWorkspace",
+        "title": "ChipOS Solo: Configure Working Directory",
+        "icon": "$(folder-opened)"
+      }
+    ],
+    "viewsContainers": {
+      "secondarySidebar": [
+        {
+          "id": "chipos-sidebar",
+          "title": "ChipOS",
+          "icon": "$(chip)"
+        }
+      ]
+    },
+    "views": {
+      "chipos-sidebar": [
+        {
+          "type": "webview",
+          "id": "chipos.chatView",
+          "name": "ChipOS",
+          "when": "!isSessionsWindow"
+        }
+      ]
+    },
+    "chatSessions": [
+      {
+        "type": "chipos",
+        "name": "chipos",
+        "displayName": "ChipOS Agent",
+        "description": "Run ChipOS hardware design, verification, and debugging tasks in Solo mode.",
+        "icon": "$(chip)",
+        "welcomeTitle": "ChipOS Solo",
+        "welcomeMessage": "Describe a hardware design, verification, or debugging task. ChipOS streams progress here and surfaces generated files and reports in the artifact panel.",
+        "welcomeTips": "Set `chipos.solo.workspacePath` before the first task so the backend always works in the intended project.",
+        "inputPlaceholder": "Describe the hardware task to run…",
+        "order": 0,
+        "canDelegate": true,
+        "isDefault": true,
+        "requiresCustomModels": true,
+        "supportsAutoModel": false,
+        "when": "isSessionsWindow",
+        "capabilities": {
+          "supportsFileAttachments": true,
+          "supportsProblemAttachments": true,
+          "supportsSymbolAttachments": true,
+          "supportsSearchResultAttachments": true,
+          "supportsSourceControlAttachments": true,
+          "supportsPromptAttachments": true
+        }
+      }
+    ],
+    "configuration": {
+      "title": "ChipOS",
+      "properties": {
+        "chipos.backendUrl": {
+          "type": "string",
+          "default": "ws://127.0.0.1:8000/ws/agent",
+          "description": "WebSocket URL of the ChipOS backend agent server."
+        },
+        "chipos.model": {
+          "type": "string",
+          "default": "",
+          "description": "LLM model name. Required. Examples: deepseek-chat · gpt-4o-mini · claude-sonnet-4-6"
+        },
+        "chipos.provider": {
+          "type": "string",
+          "enum": [
+            "auto",
+            "openai",
+            "anthropic"
+          ],
+          "default": "auto",
+          "description": "LLM provider. 'auto' detects from model name.",
+          "enumDescriptions": [
+            "Auto: detect provider from model name (recommended)",
+            "OpenAI: OpenAI-compatible API (DeepSeek, GPT, etc.)",
+            "Anthropic: Anthropic native API (Claude models, enables web_search/code_execution)"
+          ]
+        },
+        "chipos.enableBuiltinTools": {
+          "type": "boolean",
+          "default": true,
+          "description": "Enable model-native tools (web search, code execution) for supported models."
+        },
+        "chipos.autoApproveMode": {
+          "type": "string",
+          "enum": [
+            "strict",
+            "standard",
+            "full_auto"
+          ],
+          "default": "standard",
+          "description": "Auto-approve mode for Hook confirmations.",
+          "enumDescriptions": [
+            "Strict: pause on every Hook",
+            "Standard: skip quality gates, pause on others (default)",
+            "Full Auto: auto-approve all skippable Hooks"
+          ]
+        },
+        "chipos.showThinking": {
+          "type": "boolean",
+          "default": false,
+          "description": "Show LLM thinking/reasoning output in chat."
+        },
+        "chipos.rejectUnauthorized": {
+          "type": "boolean",
+          "default": true,
+          "description": "Reject unauthorized TLS certificates for wss:// connections."
+        },
+        "chipos.dynamicSkill.enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "启用动态技能：系统从 debug 中自动提取编码规则，辅助后续任务。关闭后侧边栏技能面板隐藏，且不再将技能索引注入 prompt。"
+        },
+        "chipos.solo.workspacePath": {
+          "type": "string",
+          "default": "",
+          "scope": "window",
+          "markdownDescription": "Absolute working-directory path used by ChipOS tasks in Solo mode. It is copied into each new session's metadata; an existing session keeps its original path. Required when Solo has no real workspace folder."
+        }
+      }
+    },
+    "keybindings": [
+      {
+        "command": "chipos.openChat",
+        "key": "ctrl+shift+h",
+        "mac": "cmd+shift+h"
+      },
+      {
+        "command": "chipos.stopTask",
+        "key": "ctrl+shift+.",
+        "mac": "cmd+shift+."
+      },
+      {
+        "command": "chipos.addToChat",
+        "key": "ctrl+shift+l",
+        "mac": "cmd+shift+l",
+        "when": "editorTextFocus"
+      }
+    ],
+    "menus": {
+      "commandPalette": [
+        {
+          "command": "chipos.solo.confirm",
+          "when": "false"
+        },
+        {
+          "command": "chipos.solo.configureWorkspace",
+          "when": "isSessionsWindow"
+        }
+      ],
+      "editor/context": [
+        {
+          "command": "chipos.addToChat",
+          "group": "chipos@1",
+          "when": "editorTextFocus && !isSessionsWindow"
+        }
+      ],
+      "view/title": [
+        {
+          "command": "chipos.newSession",
+          "when": "view == chipos.chatView && !isSessionsWindow && !chiposInlineSoloMode",
+          "group": "navigation@1"
+        },
+        {
+          "command": "chipos.openSettings",
+          "when": "view == chipos.chatView && !isSessionsWindow && !chiposInlineSoloMode",
+          "group": "navigation@3"
+        },
+        {
+          "command": "chipos.sessionHistory",
+          "when": "view == chipos.chatView && !isSessionsWindow && !chiposInlineSoloMode",
+          "group": "navigation@2"
+        },
+        {
+          "command": "chipos.openMcpSettings",
+          "when": "view == chipos.chatView && !isSessionsWindow && !chiposInlineSoloMode",
+          "group": "navigation@4"
+        },
+        {
+          "command": "chipos.clearHistory",
+          "when": "view == chipos.chatView && !isSessionsWindow && !chiposInlineSoloMode",
+          "group": "1_actions@1"
+        },
+        {
+          "command": "chipos.closeAllSessions",
+          "when": "view == chipos.chatView && !isSessionsWindow && !chiposInlineSoloMode",
+          "group": "1_actions@2"
+        },
+        {
+          "command": "chipos.disconnect",
+          "when": "view == chipos.chatView && !isSessionsWindow && !chiposInlineSoloMode",
+          "group": "2_connection@1"
+        }
+      ]
+    }
+  },
+  "scripts": {
+    "compile": "node scripts/build.mjs",
+    "typecheck": "tsc --project tsconfig.json --noEmit",
+    "check": "npm run typecheck && npm run compile && node scripts/check-architecture.mjs",
+    "vscode:prepublish": "npm run check"
+  },
+  "dependencies": {
+    "marked": "^12.0.0",
+    "ws": "^8.16.0"
+  },
+  "devDependencies": {
+    "@types/node": "^20.0.0",
+    "@types/vscode": "^1.85.0",
+    "@types/ws": "^8.5.0",
+    "esbuild": "^0.27.3",
+    "typescript": "^5.4.0"
+  }
+}

@@ -1,0 +1,70 @@
+import { readFile } from 'node:fs/promises';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const extensionRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const read = relativePath => readFile(path.join(extensionRoot, relativePath), 'utf8');
+const [manifestText, terminology, html, frontendBundle, backendBundle] = await Promise.all([
+	read('package.json'),
+	read('docs/solo-page-terminology.md'),
+	read('dist/webview/media/chat.html'),
+	read('dist/webview/media/chat.js'),
+	read('dist/extension.js'),
+]);
+const manifest = JSON.parse(manifestText);
+
+function assert(condition, message) {
+	if (!condition) {
+		throw new Error(message);
+	}
+}
+
+assert(manifest.main === './dist/entry.js', 'The extension entry must remain the IDE/Solo dispatcher.');
+for (const term of ['Solo Surface', 'History Region', 'Conversation Region', 'Artifact Region', 'Artifact Bar', 'Artifact Main']) {
+	assert(terminology.includes(term), `Solo terminology is missing ${term}.`);
+}
+assert(html.includes('id="soloSurface"'), 'Solo must expose one persistent horizontal Surface.');
+assert(html.indexOf('id="soloHistoryRegion"') < html.indexOf('id="soloConversationRegion"'), 'History must be the first Solo Region.');
+assert(html.indexOf('id="soloConversationRegion"') < html.indexOf('id="soloArtifactRegion"'), 'Artifact must be the third Solo Region.');
+for (const regionName of ['History', 'Conversation', 'Artifact']) {
+	assert(html.includes(`id="solo${regionName}TitleBar"`), `${regionName} must expose a named Solo Bar.`);
+	assert(html.includes(`id="solo${regionName}Main"`), `${regionName} must expose a named Solo Main.`);
+}
+assert(html.includes('id="soloConversationExitToIde"'), 'Conversation Bar is missing soloConversationExitToIde.');
+assert(html.includes('id="soloConversationExitToIde" class="solo-bar-action solo-conversation-exit-to-ide" type="button" role="switch" aria-checked="true"'), 'Conversation Bar mode control must expose the active SOLO switch state.');
+for (const artifactBarPart of ['soloArtifactToolTabs', 'soloArtifactAddTool', 'soloArtifactActiveToolBar', 'soloArtifactToolItemTabs', 'soloArtifactEditorCompanionActions', 'soloArtifactCollapse']) {
+	assert(html.includes(`id="${artifactBarPart}"`), `Artifact Bar is missing ${artifactBarPart}.`);
+}
+for (const artifactMainPart of ['soloArtifactToolChooser', 'soloArtifactOutputs']) {
+	assert(html.includes(`id="${artifactMainPart}"`), `Artifact Main is missing ${artifactMainPart}.`);
+}
+for (const legacyId of ['app', 'soloExitToIde', 'soloArtifactOpenTools', 'soloArtifactToolItems', 'soloArtifactBarState', 'soloArtifactEditorLayoutActions']) {
+	assert(!html.includes(`id="${legacyId}"`), `Generated webview still contains legacy Solo id ${legacyId}.`);
+}
+
+const ids = Array.from(html.matchAll(/\sid="([^"]+)"/g), match => match[1]);
+const duplicateIds = ids.filter((id, index) => ids.indexOf(id) !== index);
+assert(duplicateIds.length === 0, `Generated webview contains duplicate ids: ${duplicateIds.join(', ')}`);
+const referencedSoloIds = Array.from(frontendBundle.matchAll(/getElementById\(["'](solo[A-Z][A-Za-z0-9]+)["']\)/g), match => match[1]);
+const missingSoloIds = Array.from(new Set(referencedSoloIds.filter(id => !ids.includes(id))));
+assert(missingSoloIds.length === 0, `Frontend references missing Solo ids: ${missingSoloIds.join(', ')}`);
+
+for (const eventName of ['surfaceModePrepare', 'surfaceModePrepared', 'surfaceModeAnimate', 'surfaceModeAnimationComplete', 'surfaceModeCommit', 'surfaceModeCommitComplete', 'toggleHistory', 'toggleArtifact', 'soloArtifactLayout']) {
+	assert(frontendBundle.includes(eventName), `Frontend bundle is missing ${eventName}.`);
+}
+for (const geometryField of ['conversationBounds', 'conversationWidth', 'viewportHeight', 'viewportWidth', '--solo-conversation-width', '--solo-viewport-width']) {
+	assert(frontendBundle.includes(geometryField), `Frontend bundle is missing transition geometry field ${geometryField}.`);
+}
+for (const transitionPrimitive of ['translate3d', 'clipPath', 'cubic-bezier(0.2, 0, 0, 1)']) {
+	assert(frontendBundle.includes(transitionPrimitive), `Frontend bundle is missing synchronized transition primitive ${transitionPrimitive}.`);
+}
+for (const legacyEventName of ['toggleArtifacts', 'soloToolLayout']) {
+	assert(!frontendBundle.includes(legacyEventName), `Frontend bundle still contains legacy event ${legacyEventName}.`);
+}
+for (const commandName of ['chipos.setSurfaceMode', 'workbench.action.chipos.soloArtifactTool', 'requestSoloHistory']) {
+	assert(backendBundle.includes(commandName), `Backend bundle is missing ${commandName}.`);
+}
+assert(backendBundle.includes('conversationWidth'), 'Backend bundle must relay the stable Conversation Region width.');
+for (const forbiddenAnimationPrimitive of ['startViewTransition', '::view-transition-', 'duration: 380']) {
+	assert(!frontendBundle.includes(forbiddenAnimationPrimitive), `Frontend bundle still contains legacy animation primitive ${forbiddenAnimationPrimitive}.`);
+}

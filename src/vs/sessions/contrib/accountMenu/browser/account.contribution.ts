@@ -55,6 +55,7 @@ import { AgentHostCodexAgentEnabledSettingId } from '../../../../platform/agentH
 import { ChatAIDisabledSettingId } from '../../../../platform/chat/common/chatSettings.js';
 import { CHAT_SETUP_ACTION_ID } from '../../../../workbench/contrib/chat/browser/actions/chatActions.js';
 import { AGENTIC_SIGN_IN_COMMAND_ID } from '../../../common/sessionCommands.js';
+import product from '../../../../platform/product/common/product.js';
 
 // --- Account Menu Items --- //
 const AccountMenu = Menus.AccountMenu;
@@ -856,22 +857,24 @@ class TitleBarAccountWidget extends BaseActionViewItem {
 // Actions registered at module level so Menus.TitleBarRightLayout is non-empty when the
 // toolbar is first constructed. The run() is a no-op — rendering is handled by the custom
 // view items registered in AccountWidgetContribution.
-registerAction2(class extends Action2 {
-	constructor() {
-		super({
-			id: SessionsTitleBarAccountWidgetAction,
-			title: localize2('agentsAccountStatusTitleBar', "Agents Account and Status"),
-			menu: {
-				id: Menus.TitleBarRightLayout,
-				group: 'navigation',
-				order: 100,
-				when: IsAuxiliaryWindowContext.toNegated(),
-			}
-		});
-	}
+if (!product.chipOSWelcome) {
+	registerAction2(class extends Action2 {
+		constructor() {
+			super({
+				id: SessionsTitleBarAccountWidgetAction,
+				title: localize2('agentsAccountStatusTitleBar', "Agents Account and Status"),
+				menu: {
+					id: Menus.TitleBarRightLayout,
+					group: 'navigation',
+					order: 100,
+					when: IsAuxiliaryWindowContext.toNegated(),
+				}
+			});
+		}
 
-	run(): void { }
-});
+		run(): void { }
+	});
+}
 
 class AccountWidgetContribution extends Disposable implements IWorkbenchContribution {
 

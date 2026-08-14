@@ -1,0 +1,61 @@
+  <button id="soloArtifactRestore" class="solo-region-restore solo-artifact-restore" type="button" title="展开 Artifact (⌥⌘/)" aria-label="展开 Artifact" aria-controls="soloArtifactRegion" aria-expanded="false">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M10.3 3.7L6 8l4.3 4.3-1.4 1.4L3.2 8l5.7-5.7 1.4 1.4z"/></svg>
+  </button>
+  <div id="soloArtifactSash" class="solo-region-sash solo-artifact-sash" role="separator" aria-orientation="vertical" aria-label="调整 Artifact 宽度" tabindex="0"></div>
+  <aside id="soloArtifactRegion" class="solo-region solo-artifact-region" aria-label="Artifact region">
+    <div id="soloArtifactChrome" class="solo-artifact-chrome">
+      <header id="soloArtifactTitleBar" class="solo-title-bar solo-artifact-title-bar">
+        <div class="solo-region-heading">
+          <strong>Artifact</strong>
+          <span id="soloArtifactBarSubtitle">选择一个工具</span>
+        </div>
+        <div class="solo-artifact-bar-actions">
+          <div class="solo-artifact-tool-add-wrap">
+            <button id="soloArtifactAddTool" class="solo-bar-action solo-tool-add" type="button" title="添加工具" aria-label="添加工具" aria-haspopup="menu">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7 2h2v5h5v2H9v5H7V9H2V7h5V2z"/></svg>
+            </button>
+          </div>
+          <button id="soloArtifactCollapse" class="solo-bar-action" type="button" title="收起 Artifact (⌥⌘/)" aria-label="收起 Artifact" aria-controls="soloArtifactRegion" aria-expanded="true">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5.7 3.7L10 8l-4.3 4.3 1.4 1.4L12.8 8 7.1 2.3 5.7 3.7z"/></svg>
+          </button>
+        </div>
+      </header>
+      <div id="soloArtifactToolBar" class="solo-artifact-tool-bar">
+        <nav id="soloArtifactToolTabs" class="solo-artifact-tool-tabs" role="tablist" aria-label="已打开的 Artifact 工具"></nav>
+        <div id="soloArtifactActiveToolBar" class="solo-artifact-active-tool-bar" aria-label="当前工具栏">
+          <div id="soloArtifactToolItemTabs" class="solo-artifact-tool-item-tabs" role="tablist" aria-label="当前工具项目"></div>
+          <div id="soloArtifactEditorCompanionActions" class="solo-artifact-editor-companion-actions hidden" aria-label="编辑器伴随区域">
+            <button id="soloArtifactToggleBottomPanel" class="solo-bar-action" type="button" title="展开底部面板" aria-label="展开底部面板" aria-pressed="false">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 2h12v12H2V2zm1 1v7h10V3H3zm0 8v2h10v-2H3z"/></svg>
+            </button>
+            <button id="soloArtifactToggleRightSideBar" class="solo-bar-action" type="button" title="展开右侧边栏" aria-label="展开右侧边栏" aria-pressed="false">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 2h12v12H2V2zm1 1v10h7V3H3zm8 0v10h2V3h-2z"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="soloArtifactMain" class="solo-region-main solo-artifact-main" data-bar-height="0" aria-label="当前 Artifact 工具内容">
+      <div class="solo-artifact-tool-chooser" id="soloArtifactToolChooser">
+        <strong>打开工具</strong>
+        <span>选择要在 Artifact Region 中打开的功能。</span>
+        <div class="solo-artifact-tool-choices">
+          <button class="solo-artifact-tool-choice" type="button" data-solo-artifact-create-tool="files">Editor</button>
+          <button class="solo-artifact-tool-choice" type="button" data-solo-artifact-create-tool="terminal">Terminal</button>
+          <button class="solo-artifact-tool-choice" type="button" data-solo-artifact-create-tool="browser">Browser</button>
+          <button class="solo-artifact-tool-choice" type="button" data-solo-artifact-create-tool="changes">Changes</button>
+        </div>
+      </div>
+      <div class="solo-artifact-outputs" id="soloArtifactOutputs">
+        <section class="solo-artifact-outputs-section" aria-label="Agent outputs">
+          <div class="solo-artifact-outputs-heading">
+            <h3>Agent outputs</h3>
+            <span id="soloArtifactOutputCount" class="solo-artifact-output-count" title="Agent outputs">0</span>
+          </div>
+          <div id="soloArtifactOutputItems" class="solo-artifact-output-items">
+            <p class="solo-artifact-output-empty">预览、报告和生成文件会显示在这里。</p>
+          </div>
+        </section>
+      </div>
+    </div>
+  </aside>

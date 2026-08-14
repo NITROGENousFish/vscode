@@ -234,6 +234,13 @@ export class StartupPageRunnerContribution extends Disposable implements IWorkbe
 	}
 
 	private tryShowOnboarding(): void {
+		// Chip OS reserves this first-run surface for its product-specific guide.
+		// Until that guide is implemented, keep the standard Welcome editor visible
+		// without layering VS Code's Copilot onboarding dialog over it.
+		if (this.productService.chipOSWelcome) {
+			return;
+		}
+
 		if (this.environmentService.skipWelcome) {
 			return; // skip welcome flag is set
 		}

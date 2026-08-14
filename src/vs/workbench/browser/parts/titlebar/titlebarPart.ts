@@ -274,6 +274,7 @@ export class BrowserTitlebarPart extends Part implements ITitlebarPart {
 
 	private actionToolBar!: WorkbenchToolBar;
 	private readonly actionToolBarDisposable = this._register(new DisposableStore());
+	private readonly leftLayoutToolBarDisposable = this._register(new DisposableStore());
 	private readonly editorActionsChangeDisposable = this._register(new DisposableStore());
 	private actionToolBarElement!: HTMLElement;
 	private readonly centerAdjacentToolBarDisposable = this._register(new DisposableStore());
@@ -495,6 +496,19 @@ export class BrowserTitlebarPart extends Part implements ITitlebarPart {
 			this.currentMenubarVisibility !== 'compact'
 		) {
 			this.installMenubar();
+		}
+
+		// Left layout toolbar (for primary workbench mode/navigation affordances).
+		// Keep this separate from the menubar and the right-side editor/layout actions
+		// so mode switches remain anchored at the leading edge of the title bar.
+		if (!this.isAuxiliary && hasCustomTitlebar(this.configurationService, this.titleBarStyle)) {
+			const leftLayoutToolBarElement = append(this.leftContent, $('div.left-layout-toolbar-container'));
+			this.leftLayoutToolBarDisposable.add(this.instantiationService.createInstance(MenuWorkbenchToolBar, leftLayoutToolBarElement, MenuId.TitleBarLeftLayout, {
+				contextMenu: MenuId.TitleBarContext,
+				hiddenItemStrategy: HiddenItemStrategy.NoHide,
+				toolbarOptions: { primaryGroup: () => true },
+				hoverDelegate: this.hoverDelegate
+			}));
 		}
 
 		// Title

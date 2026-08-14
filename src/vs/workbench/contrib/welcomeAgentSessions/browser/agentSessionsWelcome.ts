@@ -14,6 +14,7 @@ import { DisposableStore, IReference, toDisposable } from '../../../../base/comm
 import { Emitter } from '../../../../base/common/event.js';
 import { ScrollbarVisibility } from '../../../../base/common/scrollable.js';
 import { basename } from '../../../../base/common/resources.js';
+import { ThemeIcon } from '../../../../base/common/themables.js';
 import { URI } from '../../../../base/common/uri.js';
 import { localize } from '../../../../nls.js';
 import { ICommandService } from '../../../../platform/commands/common/commands.js';
@@ -250,7 +251,11 @@ export class AgentSessionsWelcomePage extends EditorPane {
 
 		// Header
 		const header = append(this.contentContainer, $('.agentSessionsWelcome-header'));
-		append(header, $('h1.product-name', {}, this.productService.nameLong));
+		const productWelcome = this.productService.chipOSWelcome;
+		append(header, $('h1.product-name', {}, productWelcome?.title ?? this.productService.nameLong));
+		if (productWelcome?.description) {
+			append(header, $('p.product-description', {}, productWelcome.description));
+		}
 
 		const startEntries = append(header, $('.agentSessionsWelcome-startEntries'));
 		await this.buildStartEntries(startEntries);
@@ -288,7 +293,16 @@ export class AgentSessionsWelcomePage extends EditorPane {
 		const openEntry = workspaces.length > 0
 			? { icon: Codicon.folderOpened, label: localize('openRecent', "Open Recent..."), command: 'workbench.action.openRecent' }
 			: { icon: Codicon.folderOpened, label: localize('openFolder', "Open Folder..."), command: 'workbench.action.files.openFolder' };
-		const entries = [
+		const productStartupAction = this.productService.chipOSWelcome?.startupAction;
+		const entries: { icon: ThemeIcon; label: string; command: string; arguments?: readonly unknown[]; description?: string; primary?: boolean }[] = [
+			...(productStartupAction ? [{
+				icon: Codicon.play,
+				label: productStartupAction.label,
+				command: productStartupAction.command,
+				arguments: productStartupAction.arguments,
+				description: productStartupAction.description,
+				primary: true,
+			}] : []),
 			openEntry,
 			{ icon: Codicon.newFile, label: localize('newFile', "New file..."), command: 'welcome.showNewFileEntries' },
 			{ icon: Codicon.repoClone, label: localize('cloneRepo', "Clone Git Repository..."), command: 'git.clone' },
@@ -296,6 +310,10 @@ export class AgentSessionsWelcomePage extends EditorPane {
 
 		for (const entry of entries) {
 			const button = append(container, $('button.agentSessionsWelcome-startEntry'));
+			button.classList.toggle('primary', entry.primary === true);
+			if (entry.description) {
+				button.setAttribute('aria-description', entry.description);
+			}
 			button.appendChild(renderIcon(entry.icon));
 			button.appendChild(document.createTextNode(entry.label));
 			button.onclick = () => {
@@ -303,7 +321,7 @@ export class AgentSessionsWelcomePage extends EditorPane {
 					'agentSessionsWelcome.ActionExecuted',
 					{ welcomeKind: 'agentSessionsWelcomePage', action: 'executeCommand', actionId: entry.command }
 				);
-				this.commandService.executeCommand(entry.command);
+				this.commandService.executeCommand(entry.command, ...(entry.arguments ?? []));
 			};
 		}
 	}

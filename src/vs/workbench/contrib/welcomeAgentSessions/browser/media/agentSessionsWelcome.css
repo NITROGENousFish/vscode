@@ -56,6 +56,14 @@
 	color: var(--vscode-foreground);
 }
 
+.agentSessionsWelcome-header .product-description {
+	max-width: 620px;
+	margin: 0 0 16px;
+	color: var(--vscode-descriptionForeground);
+	font-size: 14px;
+	line-height: 1.5;
+}
+
 .agentSessionsWelcome-startEntries {
 	display: flex;
 	gap: 16px;
@@ -81,8 +89,23 @@
 	color: var(--vscode-textLink-foreground);
 }
 
+.agentSessionsWelcome-startEntry.primary {
+	padding: 6px 10px;
+	background-color: var(--vscode-button-background);
+	color: var(--vscode-button-foreground);
+}
+
+.agentSessionsWelcome-startEntry.primary:hover {
+	background-color: var(--vscode-button-hoverBackground);
+	color: var(--vscode-button-foreground);
+}
+
 .agentSessionsWelcome-startEntry .codicon {
 	color: var(--vscode-descriptionForeground) !important;
+}
+
+.agentSessionsWelcome-startEntry.primary .codicon {
+	color: currentColor !important;
 }
 
 /* Chat widget section */

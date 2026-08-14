@@ -1,0 +1,6 @@
+backend_logic/**
+frontendview/**
+scripts/**
+node_modules/**
+package-lock.json
+tsconfig.json

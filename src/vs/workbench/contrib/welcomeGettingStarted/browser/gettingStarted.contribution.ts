@@ -34,6 +34,7 @@ import { AccessibleViewRegistry } from '../../../../platform/accessibility/brows
 import { GettingStartedAccessibleView } from './gettingStartedAccessibleView.js';
 import { AgentSessionsWelcomePage } from '../../welcomeAgentSessions/browser/agentSessionsWelcome.js';
 import { IChatEntitlementService } from '../../../services/chat/common/chatEntitlementService.js';
+import { IProductService } from '../../../../platform/product/common/productService.js';
 
 export * as icons from './gettingStartedIcons.js';
 
@@ -64,13 +65,14 @@ registerAction2(class extends Action2 {
 		const commandService = accessor.get(ICommandService);
 		const configurationService = accessor.get(IConfigurationService);
 		const chatEntitlementService = accessor.get(IChatEntitlementService);
+		const productService = accessor.get(IProductService);
 
 		const toSide = typeof optionsOrToSide === 'object' ? optionsOrToSide.toSide : optionsOrToSide;
 		const inactive = typeof optionsOrToSide === 'object' ? optionsOrToSide.inactive : false;
 		const activeEditor = editorService.activeEditor;
 
 		// If no specific walkthrough is requested and agent sessions welcome is preferred, open that instead
-		if (!walkthroughID && !chatEntitlementService.sentiment.hidden && configurationService.getValue<string>('workbench.startupEditor') === 'agentSessionsWelcomePage') {
+		if (!walkthroughID && (!chatEntitlementService.sentiment.hidden || !!productService.chipOSWelcome) && configurationService.getValue<string>('workbench.startupEditor') === 'agentSessionsWelcomePage') {
 			commandService.executeCommand(AgentSessionsWelcomePage.COMMAND_ID);
 			return;
 		} else {
@@ -357,4 +359,3 @@ registerWorkbenchContribution2(StartupPageEditorResolverContribution.ID, Startup
 registerWorkbenchContribution2(StartupPageRunnerContribution.ID, StartupPageRunnerContribution, WorkbenchPhase.AfterRestored);
 
 AccessibleViewRegistry.register(new GettingStartedAccessibleView());
-

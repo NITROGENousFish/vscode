@@ -24,6 +24,7 @@ import { Action2, registerAction2 } from '../../../../platform/actions/common/ac
 import { ChatContextKeys } from '../../chat/common/actions/chatContextKeys.js';
 import { IWorkspaceContextService, WorkbenchState } from '../../../../platform/workspace/common/workspace.js';
 import { IChatEntitlementService } from '../../../services/chat/common/chatEntitlementService.js';
+import { IProductService } from '../../../../platform/product/common/productService.js';
 
 // Registration priority
 const agentSessionsWelcomeInputTypeId = 'workbench.editors.agentSessionsWelcomeInput';
@@ -125,7 +126,8 @@ class AgentSessionsWelcomeRunnerContribution extends Disposable implements IWork
 		@IContextKeyService private readonly contextKeyService: IContextKeyService,
 		@IStorageService private readonly storageService: IStorageService,
 		@IWorkspaceContextService private readonly workspaceContextService: IWorkspaceContextService,
-		@IChatEntitlementService private readonly chatEntitlementService: IChatEntitlementService
+		@IChatEntitlementService private readonly chatEntitlementService: IChatEntitlementService,
+		@IProductService private readonly productService: IProductService,
 	) {
 		super();
 		this.run();
@@ -133,7 +135,7 @@ class AgentSessionsWelcomeRunnerContribution extends Disposable implements IWork
 
 	private async run(): Promise<void> {
 		// Check if AI features are enabled
-		if (this.chatEntitlementService.sentiment.hidden) {
+		if (this.chatEntitlementService.sentiment.hidden && !this.productService.chipOSWelcome) {
 			return;
 		}
 

@@ -1,0 +1,145 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/* Static SOLO Workbench layout. Visual transition rules live in
+ * chipOSSoloHostTransition.css and in the ChipOS Extension Webview. */
+
+/* SOLO terminal tools reuse the IDE Panel Part. If the remembered IDE target
+ * has that Part closed, keep it out of every preparation, animation and commit
+ * frame while the fixed Webview host hands control back to the IDE grid. */
+html.chipos-ide-panel-target-hidden .monaco-workbench .part.panel {
+	display: none !important;
+}
+
+/* The SOLO shell owns its own Trae-style tool tabs. Hide the native editor
+ * tab strip only while that shell is active; opening a file, terminal or
+ * browser restores native tabs automatically so previews remain manageable. */
+html.chipos-solo-mode .monaco-workbench .part.editor .editor-group-container:has(> .title .tab.active[aria-label="Chip OS Solo"]) > .title {
+	display: none;
+}
+
+html.chipos-solo-mode .monaco-workbench .part.editor .editor-group-container:has(> .title .tab.active[aria-label="Chip OS Solo"]) > .editor-container {
+	height: 100% !important;
+}
+
+/* The grid keeps an editor as its invisible center anchor because it does not
+ * permit every center part to be hidden. The fixed ChipOS surface covers it;
+ * it never receives pointer or keyboard input in SOLO. */
+html.chipos-solo-mode .monaco-workbench .part.editor {
+	visibility: hidden;
+	pointer-events: none;
+}
+
+/* SOLO tools reuse native Workbench parts only inside Artifact Main. The
+ * Artifact Bar owns tool tabs and the optional bottom/right expansion actions;
+ * global title and status bars never become part of the SOLO page. */
+html.chipos-solo-mode.chipos-solo-artifact-tool-visible .monaco-workbench .part.editor {
+	position: fixed !important;
+	top: var(--chipos-solo-artifact-bar-height, 0px) !important;
+	right: var(--chipos-solo-artifact-side-bar-width, 0px) !important;
+	bottom: var(--chipos-solo-artifact-bottom-panel-height, 0px) !important;
+	left: auto !important;
+	width: calc(var(--chipos-solo-artifact-width, 360px) - var(--chipos-solo-artifact-side-bar-width, 0px)) !important;
+	height: auto !important;
+	transform: none !important;
+	visibility: visible;
+	pointer-events: auto;
+	z-index: 5;
+	background: var(--vscode-editor-background);
+	border-left: 1px solid var(--vscode-editorGroup-border);
+}
+
+html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-side-bar-visible .monaco-workbench .part.sidebar {
+	position: fixed !important;
+	top: var(--chipos-solo-artifact-bar-height, 0px) !important;
+	right: 0 !important;
+	bottom: 0 !important;
+	left: auto !important;
+	width: var(--chipos-solo-artifact-side-bar-width, 240px) !important;
+	height: auto !important;
+	transform: none !important;
+	visibility: visible;
+	pointer-events: auto;
+	z-index: 6;
+	border-left: 1px solid var(--vscode-editorGroup-border);
+}
+
+html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-bottom-panel-visible .monaco-workbench .part.panel {
+	position: fixed !important;
+	top: auto !important;
+	right: var(--chipos-solo-artifact-side-bar-width, 0px) !important;
+	bottom: 0 !important;
+	left: auto !important;
+	width: calc(var(--chipos-solo-artifact-width, 360px) - var(--chipos-solo-artifact-side-bar-width, 0px)) !important;
+	height: var(--chipos-solo-artifact-bottom-panel-height, 260px) !important;
+	transform: none !important;
+	visibility: visible;
+	pointer-events: auto;
+	z-index: 6;
+	border-top: 1px solid var(--vscode-panel-border);
+	border-left: 1px solid var(--vscode-editorGroup-border);
+}
+
+/* Terminal is itself the active Artifact feature, so its native Panel consumes
+ * all of Artifact Main instead of leaving an empty editor above it. */
+html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-terminal-visible .monaco-workbench .part.editor {
+	visibility: hidden;
+	pointer-events: none;
+}
+
+html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-terminal-visible .monaco-workbench .part.panel {
+	top: var(--chipos-solo-artifact-bar-height, 0px) !important;
+	height: auto !important;
+}
+
+html.chipos-solo-mode.chipos-solo-artifact-tool-visible .monaco-workbench .part.activitybar {
+	display: none !important;
+}
+
+html.chipos-solo-mode .monaco-workbench .part.titlebar,
+html.chipos-solo-mode .monaco-workbench .part.statusbar {
+	visibility: hidden !important;
+	pointer-events: none !important;
+}
+
+html.chipos-solo-mode .monaco-workbench .part.auxiliarybar {
+	position: fixed;
+	top: 0;
+	right: 0;
+	bottom: 0;
+	left: 0;
+	width: auto;
+	height: auto;
+	z-index: 3;
+	margin: 0 !important;
+	border: 0 !important;
+	border-radius: 0 !important;
+}
+
+/* The auxiliary bar is only the persistent ChipOS host in SOLO. Its native
+ * composite title would otherwise span across History, Conversation and
+ * Artifacts, and PartLayout would retain a title-height gap above the Webview. */
+html.chipos-solo-mode .monaco-workbench .part.auxiliarybar > .title {
+	display: none !important;
+}
+
+html.chipos-solo-mode .monaco-workbench .part.auxiliarybar > .content {
+	position: absolute !important;
+	inset: 0 !important;
+	width: auto !important;
+	height: auto !important;
+}
+
+html.chipos-solo-mode .monaco-workbench .part.auxiliarybar > .content > .composite {
+	height: 100% !important;
+}
+
+/* Workbench grid sashes live outside their Part, so the former auxiliary-bar
+ * separator can remain visible after the part itself becomes viewport-fixed.
+ * Keep nested editor/view sashes intact for native tool content. */
+html.chipos-solo-mode .monaco-workbench .monaco-sash.vertical:not(.part .monaco-sash) {
+	visibility: hidden !important;
+	pointer-events: none !important;
+}

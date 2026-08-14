@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta
+    http-equiv="Content-Security-Policy"
+    content="default-src 'none'; style-src <!-- CSP_SOURCE --> 'unsafe-inline'; script-src 'nonce-<!-- NONCE -->';"
+  />
+  <link rel="stylesheet" href="<!-- CSS_URI -->" />
+</head>
+<body class="<!-- SURFACE_MODE -->">
+  <!-- One persistent horizontal Solo Surface. Its three Regions remain mounted across mode changes. -->
+  <main id="soloSurface" class="solo-surface" aria-label="ChipOS Solo workspace">
+    <aside id="soloHistoryRegion" class="solo-region solo-history-region" aria-label="History region">
+    <header id="soloHistoryTitleBar" class="solo-title-bar solo-history-title-bar">
+      <div class="solo-region-heading">
+        <strong>History</strong>
+        <span>历史会话</span>
+      </div>
+      <div class="solo-history-bar-actions">
+        <button id="soloHistoryBack" class="solo-bar-action solo-history-back" type="button" title="返回对话" aria-label="返回对话">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7.1 2.3L1.4 8l5.7 5.7 1.4-1.4L5.2 9H14V7H5.2l3.3-3.3-1.4-1.4z"/></svg>
+        </button>
+        <button id="soloHistoryCollapse" class="solo-bar-action" type="button" title="收起 History (⌃⌘T)" aria-label="收起 History" aria-controls="soloHistoryRegion" aria-expanded="true">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M10.3 3.7L6 8l4.3 4.3-1.4 1.4L3.2 8l5.7-5.7 1.4 1.4z"/></svg>
+        </button>
+      </div>
+    </header>
+    <div id="soloHistoryMain" class="solo-region-main solo-history-main">
+      <div id="soloHistoryItems" class="solo-history-items">
+        <p class="solo-history-empty">还没有保存的会话。新建会话后会显示在这里。</p>
+      </div>
+    </div>
+  </aside>
+  <div id="soloHistorySash" class="solo-region-sash solo-history-sash" role="separator" aria-orientation="vertical" aria-label="调整 History 宽度" tabindex="0"></div>
+  <button id="soloHistoryRestore" class="solo-region-restore solo-history-restore" type="button" title="展开 History (⌃⌘T)" aria-label="展开 History" aria-controls="soloHistoryRegion" aria-expanded="false">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5.7 3.7L10 8l-4.3 4.3 1.4 1.4L12.8 8 7.1 2.3 5.7 3.7z"/></svg>
+  </button>
+    <section id="soloConversationRegion" class="solo-region solo-conversation-region" aria-label="Conversation region">
+      <header id="soloConversationTitleBar" class="solo-title-bar solo-conversation-title-bar">
+        <div class="solo-conversation-identity">
+          <strong>ChipOS</strong>
+          <span>Solo</span>
+        </div>
+        <button id="soloConversationExitToIde" class="solo-bar-action solo-conversation-exit-to-ide" type="button" role="switch" aria-checked="true" title="SOLO 模式，切换到 IDE 模式" aria-label="SOLO 模式，切换到 IDE 模式">
+          <span class="solo-mode-switcher-segment">IDE</span>
+          <span class="solo-mode-switcher-segment solo-mode-switcher-segment-current" aria-current="true">
+            <svg class="solo-mode-switcher-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5 1.5h6v2h1.5A1.5 1.5 0 0 1 14 5v6a1.5 1.5 0 0 1-1.5 1.5H11v2H5v-2H3.5A1.5 1.5 0 0 1 2 11V5a1.5 1.5 0 0 1 1.5-1.5H5v-2Zm-1.5 3A.5.5 0 0 0 3 5v6a.5.5 0 0 0 .5.5h9a.5.5 0 0 0 .5-.5V5a.5.5 0 0 0-.5-.5h-9ZM5 7h2v2H5V7Zm4 0h2v2H9V7Z"/></svg>
+            <span>SOLO</span>
+          </span>
+        </button>
+      </header>
+      <div id="soloConversationMain" class="solo-region-main solo-conversation-main">
+
+    <!-- ====== Session card ====== -->
+    <div id="sessionCard" class="session-card hidden">
+      <div class="session-card-header" id="sessionCardHeader">
+        <span class="session-card-title" id="sessionCardTitle">SESSIONS (0)</span>
+        <span class="session-card-caret" id="sessionCardCaret"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M3.7 5.7L8 10 12.3 5.7 13.7 7.1 8 12.8 2.3 7.1z"/></svg></span>
+      </div>
+      <div class="session-card-body" id="sessionCardBody">
+        <div id="sessionItems"></div>
+        <button class="session-show-more hidden" id="sessionShowMore">显示更多</button>
+      </div>
+    </div>
+
+    <!-- ====== Messages host (per-session containers live here) ====== -->
+    <div id="messagesHost" class="messages-host">
+      <div id="stickyUserInput" class="sticky-user-input hidden"></div>
+    </div>
+
+    <!-- ====== Action bar (confirm) ====== -->
+    <div id="actionBar" class="action-bar hidden">
+      <span class="action-bar-title" id="actionBarTitle">待确认</span>
+      <div class="action-bar-buttons" id="actionBarButtons"></div>
+    </div>
+
+    <!-- ====== Execution strip ====== -->
+    <div id="executionStrip" class="execution-strip hidden">
+      <div class="exec-main">
+        <span class="exec-dot"></span>
+        <span class="exec-text" id="execText">待命</span>
+      </div>
+      <div class="exec-todo-section hidden" id="execTodoSection">
+        <div class="exec-todo-header" id="execTodoHeader">
+          <span class="exec-todo-summary">
+            <span class="exec-todo-caret"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M5.7 13.7L4.3 12.3 8.6 8 4.3 3.7 5.7 2.3 11.4 8z"/></svg></span>
+            <span id="execTodoSummary">0 / 0 To-dos</span>
+          </span>
+        </div>
+        <div class="exec-todo-body" id="execTodoBody"></div>
+      </div>
+      <div class="exec-files-section hidden" id="execFilesSection">
+        <div class="exec-files-header" id="execFilesHeader">
+          <span class="exec-files-summary">
+            <span class="exec-files-caret"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M5.7 13.7L4.3 12.3 8.6 8 4.3 3.7 5.7 2.3 11.4 8z"/></svg></span>
+            <span id="execFilesSummary">0 Files</span>
+          </span>
+          <span class="exec-files-actions">
+            <button class="exec-files-action-btn" id="execFilesClearBtn" title="Clear tracking (keep files)">Clear</button>
+            <button class="exec-files-action-btn" id="execFilesUndoBtn" title="Undo All Changes">Undo All</button>
+            <button class="exec-files-action-btn exec-files-action-primary" id="execFilesReviewBtn" title="Review All Changes">Review</button>
+          </span>
+        </div>
+        <div class="exec-files-body" id="execFilesBody"></div>
+        <button class="exec-files-show-more hidden" id="execFilesShowMore">Show more</button>
+      </div>
+    </div>
+
+    <!-- ====== Skill bar ====== -->
+    <div id="skillBar" class="skill-bar hidden skill-bar-collapsed">
+      <div class="skill-bar-header" id="skillBarHeader">
+        <span class="skill-bar-left">
+          <span class="skill-bar-icon">🧠</span>
+          <span class="skill-bar-title">动态技能</span>
+          <span class="skill-bar-count" id="skillBarCount">(暂无)</span>
+        </span>
+        <span class="skill-bar-right">
+          <label class="skill-bar-switch-wrap" title="开启后，技能将注入 prompt 辅助编码">
+            <span class="toggle-wrap">
+              <input type="checkbox" id="skillBarSwitch" checked />
+              <span class="toggle-track"></span>
+            </span>
+          </label>
+          <span class="skill-bar-toggle" id="skillBarToggle">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M3.7 5.7L8 10 12.3 5.7 13.7 7.1 8 12.8 2.3 7.1z"/></svg>
+          </span>
+        </span>
+      </div>
+      <div class="skill-bar-body" id="skillBarBody" style="display:none;">
+        <div class="skill-bar-tree" id="skillBarTree"></div>
+      </div>
+    </div>
+
+    <!-- ====== MCP Servers overlay panel ====== -->
+    <div id="mcpOverlay" class="mcp-overlay hidden">
+      <div class="mcp-overlay-backdrop" id="mcpOverlayBackdrop"></div>
+      <div class="mcp-overlay-content">
+        <div class="mcp-overlay-header">
+          <span class="mcp-overlay-title">MCP Servers</span>
+          <button class="mcp-overlay-close" id="mcpOverlayClose">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 8.7L12.6 13.3 13.3 12.6 8.7 8 13.3 3.4 12.6 2.7 8 7.3 3.4 2.7 2.7 3.4 7.3 8 2.7 12.6 3.4 13.3z"/></svg>
+          </button>
+        </div>
+        <div class="mcp-scope-tabs">
+          <button class="mcp-scope-tab active" data-scope="workspace">Workspace</button>
+          <button class="mcp-scope-tab" data-scope="global">Global</button>
+        </div>
+        <div class="mcp-server-list" id="mcpServerList"></div>
+        <button class="mcp-add-btn" id="mcpAddBtn">+ Add SSE Server</button>
+        <button class="mcp-add-btn" id="skillCreateEntryBtn">+ Create Skill</button>
+        <button class="mcp-add-btn" id="skillDeleteEntryBtn">- Delete Skill</button>
+        <div class="mcp-add-form hidden" id="mcpAddForm">
+          <input class="mcp-input" id="mcpNameInput" placeholder="Server name" />
+          <select class="mcp-input" id="mcpTransportSelect">
+            <option value="sse">SSE</option>
+            <option value="streamable_http">Streamable HTTP</option>
+            <option value="http">HTTP</option>
+          </select>
+          <input class="mcp-input" id="mcpUrlInput" placeholder="URL (e.g. https://example.com/mcp)" />
+          <input class="mcp-input" id="mcpHeadersInput" placeholder='Headers JSON (optional, e.g. {"Authorization":"Bearer ..."})'/>
+          <div class="mcp-form-actions">
+            <button class="mcp-btn mcp-btn-test" id="mcpTestBtn">Test</button>
+            <button class="mcp-btn mcp-btn-save" id="mcpSaveBtn">Save</button>
+            <button class="mcp-btn mcp-btn-cancel" id="mcpCancelBtn">Cancel</button>
+          </div>
+          <div class="mcp-test-result hidden" id="mcpTestResult"></div>
+        </div>
+        <div class="mcp-hint">Changes apply to the next task. Workspace overrides Global when names collide.</div>
+      </div>
+    </div>
+
+    <!-- ====== Create Skill overlay ====== -->
+    <div id="skillCreateOverlay" class="mcp-overlay hidden">
+      <div class="mcp-overlay-backdrop" id="skillCreateBackdrop"></div>
+      <div class="mcp-overlay-content">
+        <div class="mcp-overlay-header">
+          <span class="mcp-overlay-title">Create Skill</span>
+          <button class="mcp-overlay-close" id="skillCreateClose">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 8.7L12.6 13.3 13.3 12.6 8.7 8 13.3 3.4 12.6 2.7 8 7.3 3.4 2.7 2.7 3.4 7.3 8 2.7 12.6 3.4 13.3z"/></svg>
+          </button>
+        </div>
+        <div class="skill-mode-tabs">
+          <button class="skill-mode-tab active" data-mode="manual">名称 + 描述</button>
+          <button class="skill-mode-tab" data-mode="path">本地路径</button>
+          <button class="skill-mode-tab" data-mode="url">URL</button>
+        </div>
+        <div class="skill-form" id="skillFormManual">
+          <input class="mcp-input" id="skillNameInput" placeholder="Skill name (字母/数字/_/-)" />
+          <textarea class="mcp-input skill-textarea" id="skillDescInput" placeholder="Description"></textarea>
+        </div>
+        <div class="skill-form hidden" id="skillFormPath">
+          <input class="mcp-input" id="skillPathInput" placeholder="本地 SKILL.md 完整路径（如 /home/user/skill.md）" />
+        </div>
+        <div class="skill-form hidden" id="skillFormUrl">
+          <input class="mcp-input" id="skillUrlInput" placeholder="SKILL.md 的 URL（https://...）" />
+          <input class="mcp-input" id="skillProxyInput" placeholder="代理地址（可选，如 http://127.0.0.1:7890）；留空则用容器本地代理" />
+        </div>
+        <div class="mcp-form-actions">
+          <button class="mcp-btn mcp-btn-save" id="skillCreateSubmitBtn">Create</button>
+          <button class="mcp-btn mcp-btn-cancel" id="skillCancelBtn">Cancel</button>
+        </div>
+        <div class="mcp-test-result hidden" id="skillCreateResult"></div>
+        <div class="mcp-hint">路径/URL 模式下 name 取自 SKILL.md frontmatter；同名 skill 会被拒绝。</div>
+      </div>
+    </div>
+
+    <!-- ====== Delete Skill overlay ====== -->
+    <div id="skillDeleteOverlay" class="mcp-overlay hidden">
+      <div class="mcp-overlay-backdrop" id="skillDeleteBackdrop"></div>
+      <div class="mcp-overlay-content">
+        <div class="mcp-overlay-header">
+          <span class="mcp-overlay-title">Delete Skill</span>
+          <button class="mcp-overlay-close" id="skillDeleteClose">
+            <svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor"><path d="M8 8.7L12.6 13.3 13.3 12.6 8.7 8 13.3 3.4 12.6 2.7 8 7.3 3.4 2.7 2.7 3.4 7.3 8 2.7 12.6 3.4 13.3z"/></svg>
+          </button>
+        </div>
+        <div class="skill-delete-list" id="skillDeleteList"></div>
+        <div class="mcp-form-actions">
+          <button class="mcp-btn mcp-btn-cancel" id="skillDeleteCancelBtn">Close</button>
+        </div>
+        <div class="mcp-test-result hidden" id="skillDeleteResult"></div>
+        <div class="mcp-hint">仅显示用户自定义 skill；点击列表项删除。内置 skill 不可删除。</div>
+      </div>
+    </div>
+
+    <!-- ====== Input card ====== -->
+    <div class="input-card">
+      <div class="input-area-wrapper">
+        <div
+          id="chatInput"
+          class="input-field"
+          contenteditable="true"
+          role="textbox"
+          aria-multiline="true"
+          data-placeholder="输入需求或提问，@ 引用文件 (Enter 发送, Shift+Enter 换行)"
+        ></div>
+        <div id="mentionDropdown" class="mention-dropdown hidden"></div>
+        <div id="slashCommandDropdown" class="slash-dropdown hidden"></div>
+      </div>
+      <div class="input-toolbar">
+        <div class="input-toolbar-left">
+          <div class="mode-selector" id="modeSelector">
+            <button class="mode-selector-btn" id="modeSelectorBtn">
+              <span id="modeSelectorLabel">Agent</span>
+              <svg class="mode-caret" width="12" height="12" viewBox="0 0 16 16" fill="currentColor">
+                <path d="M3.7 5.7L8 10 12.3 5.7 13.7 7.1 8 12.8 2.3 7.1z"/>
+              </svg>
+            </button>
+            <div class="mode-dropdown hidden" id="modeDropdown">
+              <div class="mode-option selected" data-mode="agent">
+                <span class="mode-option-name">Agent</span>
+                <span class="mode-option-desc">全功能执行模式</span>
+              </div>
+              <div class="mode-option" data-mode="spec">
+                <span class="mode-option-name">Spec</span>
+                <span class="mode-option-desc">只读规划模式</span>
+              </div>
+            </div>
+          </div>
+          <label class="toggle-label">
+            <span class="toggle-text">Thinking</span>
+            <span class="toggle-wrap">
+              <input type="checkbox" id="toggleThinking" />
+              <span class="toggle-track"></span>
+            </span>
+          </label>
+          <label class="toggle-label">
+            <span class="toggle-text">Auto</span>
+            <span class="toggle-wrap">
+              <input type="checkbox" id="toggleAutoApprove" />
+              <span class="toggle-track"></span>
+            </span>
+          </label>
+        </div>
+        <div class="input-toolbar-right">
+          <div id="contextHud" class="context-hud" aria-label="Context window usage">
+            <svg class="context-hud-ring" width="18" height="18" viewBox="0 0 18 18">
+              <circle class="context-hud-ring-track" cx="9" cy="9" r="7" fill="none" stroke-width="2"/>
+              <circle class="context-hud-ring-fill" id="contextHudRingFill" cx="9" cy="9" r="7" fill="none" stroke-width="2"
+                      stroke-dasharray="43.98" stroke-dashoffset="43.98" transform="rotate(-90 9 9)" stroke-linecap="round"/>
+            </svg>
+            <div class="context-hud-tooltip">
+              <div class="context-hud-tooltip-row context-hud-tooltip-title">
+                <span>Context Window</span>
+                <span class="context-hud-percent" id="contextHudPercent">0%</span>
+              </div>
+              <div class="context-hud-tooltip-row context-hud-tooltip-tokens" id="contextHudTokens">— / 128K tokens</div>
+            </div>
+          </div>
+          <button id="btnAction" class="action-btn" title="发送 (Enter)">
+            <svg class="icon-send" width="16" height="16" viewBox="0 0 16 16" fill="none">
+              <path d="M2.5 2L13.5 8L2.5 14V9.5L9 8L2.5 6.5V2Z" fill="currentColor"/>
+            </svg>
+            <svg class="icon-spinner" width="18" height="18" viewBox="0 0 18 18" fill="none">
+              <circle cx="9" cy="9" r="7" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-dasharray="32 12"/>
+            </svg>
+            <svg class="icon-stop" width="14" height="14" viewBox="0 0 16 16" fill="none">
+              <rect x="3" y="3" width="10" height="10" rx="2" fill="currentColor"/>
+            </svg>
+          </button>
+        </div>
+      </div>
+    </div>
+
+  </div>
+    </section>
+    <button id="soloArtifactRestore" class="solo-region-restore solo-artifact-restore" type="button" title="展开 Artifact (⌥⌘/)" aria-label="展开 Artifact" aria-controls="soloArtifactRegion" aria-expanded="false">
+    <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M10.3 3.7L6 8l4.3 4.3-1.4 1.4L3.2 8l5.7-5.7 1.4 1.4z"/></svg>
+  </button>
+  <div id="soloArtifactSash" class="solo-region-sash solo-artifact-sash" role="separator" aria-orientation="vertical" aria-label="调整 Artifact 宽度" tabindex="0"></div>
+  <aside id="soloArtifactRegion" class="solo-region solo-artifact-region" aria-label="Artifact region">
+    <div id="soloArtifactChrome" class="solo-artifact-chrome">
+      <header id="soloArtifactTitleBar" class="solo-title-bar solo-artifact-title-bar">
+        <div class="solo-region-heading">
+          <strong>Artifact</strong>
+          <span id="soloArtifactBarSubtitle">选择一个工具</span>
+        </div>
+        <div class="solo-artifact-bar-actions">
+          <div class="solo-artifact-tool-add-wrap">
+            <button id="soloArtifactAddTool" class="solo-bar-action solo-tool-add" type="button" title="添加工具" aria-label="添加工具" aria-haspopup="menu">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7 2h2v5h5v2H9v5H7V9H2V7h5V2z"/></svg>
+            </button>
+          </div>
+          <button id="soloArtifactCollapse" class="solo-bar-action" type="button" title="收起 Artifact (⌥⌘/)" aria-label="收起 Artifact" aria-controls="soloArtifactRegion" aria-expanded="true">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5.7 3.7L10 8l-4.3 4.3 1.4 1.4L12.8 8 7.1 2.3 5.7 3.7z"/></svg>
+          </button>
+        </div>
+      </header>
+      <div id="soloArtifactToolBar" class="solo-artifact-tool-bar">
+        <nav id="soloArtifactToolTabs" class="solo-artifact-tool-tabs" role="tablist" aria-label="已打开的 Artifact 工具"></nav>
+        <div id="soloArtifactActiveToolBar" class="solo-artifact-active-tool-bar" aria-label="当前工具栏">
+          <div id="soloArtifactToolItemTabs" class="solo-artifact-tool-item-tabs" role="tablist" aria-label="当前工具项目"></div>
+          <div id="soloArtifactEditorCompanionActions" class="solo-artifact-editor-companion-actions hidden" aria-label="编辑器伴随区域">
+            <button id="soloArtifactToggleBottomPanel" class="solo-bar-action" type="button" title="展开底部面板" aria-label="展开底部面板" aria-pressed="false">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 2h12v12H2V2zm1 1v7h10V3H3zm0 8v2h10v-2H3z"/></svg>
+            </button>
+            <button id="soloArtifactToggleRightSideBar" class="solo-bar-action" type="button" title="展开右侧边栏" aria-label="展开右侧边栏" aria-pressed="false">
+              <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 2h12v12H2V2zm1 1v10h7V3H3zm8 0v10h2V3h-2z"/></svg>
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="soloArtifactMain" class="solo-region-main solo-artifact-main" data-bar-height="0" aria-label="当前 Artifact 工具内容">
+      <div class="solo-artifact-tool-chooser" id="soloArtifactToolChooser">
+        <strong>打开工具</strong>
+        <span>选择要在 Artifact Region 中打开的功能。</span>
+        <div class="solo-artifact-tool-choices">
+          <button class="solo-artifact-tool-choice" type="button" data-solo-artifact-create-tool="files">Editor</button>
+          <button class="solo-artifact-tool-choice" type="button" data-solo-artifact-create-tool="terminal">Terminal</button>
+          <button class="solo-artifact-tool-choice" type="button" data-solo-artifact-create-tool="browser">Browser</button>
+          <button class="solo-artifact-tool-choice" type="button" data-solo-artifact-create-tool="changes">Changes</button>
+        </div>
+      </div>
+      <div class="solo-artifact-outputs" id="soloArtifactOutputs">
+        <section class="solo-artifact-outputs-section" aria-label="Agent outputs">
+          <div class="solo-artifact-outputs-heading">
+            <h3>Agent outputs</h3>
+            <span id="soloArtifactOutputCount" class="solo-artifact-output-count" title="Agent outputs">0</span>
+          </div>
+          <div id="soloArtifactOutputItems" class="solo-artifact-output-items">
+            <p class="solo-artifact-output-empty">预览、报告和生成文件会显示在这里。</p>
+          </div>
+        </section>
+      </div>
+    </div>
+  </aside>
+  </main>
+  <script nonce="<!-- NONCE -->" src="<!-- JS_URI -->"></script>
+</body>
+</html>

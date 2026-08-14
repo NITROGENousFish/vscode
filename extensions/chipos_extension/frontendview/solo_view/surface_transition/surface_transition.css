@@ -1,0 +1,15 @@
+/* During a mode transition, opaque Regions provide the moving surfaces while
+ * the page itself stays transparent so native Workbench Parts remain visible. */
+body.chipos-surface-transitioning {
+	background: transparent;
+}
+
+body.chipos-surface-transitioning .solo-surface {
+	background: transparent;
+}
+
+body.chipos-surface-transitioning .solo-region,
+body.chipos-surface-transitioning .solo-region-sash,
+body.chipos-surface-transitioning .solo-region-restore {
+	will-change: clip-path, transform;
+}

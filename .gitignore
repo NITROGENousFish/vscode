@@ -1,3 +1,4 @@
+.artifacts/
 .DS_Store
 .cache
 npm-debug.log
@@ -34,6 +35,8 @@ test-output.json
 test/componentFixtures/.screenshots/*
 !test/componentFixtures/.screenshots/baseline/
 dist
+!extensions/chipos_extension/dist/
+!extensions/chipos_extension/dist/**
 .playwright-cli
 .playwright-mcp
 .claude/

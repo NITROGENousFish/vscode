@@ -23,26 +23,33 @@ import './workspaceFolderActions.js';
 import { KeyCode, KeyMod } from '../../../../base/common/keyCodes.js';
 import { SessionHasGitRepositoryContext, SessionHasGitSyncActionRunningContext, IsNewChatSessionContext, IsPhoneLayoutContext, SessionHasWorkspaceContext } from '../../../common/contextkeys.js';
 import { IWorkspaceContextService } from '../../../../platform/workspace/common/workspace.js';
+import { IProductService } from '../../../../platform/product/common/productService.js';
+import product from '../../../../platform/product/common/product.js';
+import { CHIPOS_ARTIFACTS_VIEW_ID, ChipOSArtifactsView } from './artifactsView.js';
 
 export const SESSIONS_FILES_CONTAINER_ID = 'workbench.sessions.auxiliaryBar.filesContainer';
 
 const filesViewIcon = registerIcon('sessions-files-view-icon', Codicon.files, localize2('sessionsFilesViewIcon', 'View icon of the files view in the sessions window.').value);
+const artifactsViewIcon = registerIcon('sessions-artifacts-view-icon', Codicon.archive, localize2('sessionsArtifactsViewIcon', 'View icon of the artifacts view in the sessions window.').value);
+const isChipOS = !!product.chipOSWelcome;
 
 const viewContainerRegistry = Registry.as<IViewContainersRegistry>(ViewContainerExtensions.ViewContainersRegistry);
 
 // Files view container
 const filesViewContainer = viewContainerRegistry.registerViewContainer({
 	id: SESSIONS_FILES_CONTAINER_ID,
-	title: localize2('files', "Files"),
-	icon: filesViewIcon,
+	title: isChipOS ? localize2('artifacts', "Artifacts") : localize2('files', "Files"),
+	icon: isChipOS ? artifactsViewIcon : filesViewIcon,
 	order: 11,
 	ctorDescriptor: new SyncDescriptor(ViewPaneContainer, [SESSIONS_FILES_CONTAINER_ID, { mergeViewWithContainerWhenSingleView: true }]),
 	storageId: SESSIONS_FILES_CONTAINER_ID,
 	hideIfEmpty: true,
 	openCommandActionDescriptor: {
 		id: SESSIONS_FILES_CONTAINER_ID,
-		title: localize2('explore', "Explorer"),
-		mnemonicTitle: localize({ key: 'miFiles', comment: ['&& denotes a mnemonic'] }, "Fil&&es"),
+		title: isChipOS ? localize2('artifacts', "Artifacts") : localize2('explore', "Explorer"),
+		mnemonicTitle: isChipOS
+			? localize({ key: 'miArtifacts', comment: ['&& denotes a mnemonic'] }, "Arti&&facts")
+			: localize({ key: 'miFiles', comment: ['&& denotes a mnemonic'] }, "Fil&&es"),
 		keybindings: { primary: KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.KeyE },
 		order: 0
 	},
@@ -53,8 +60,24 @@ class RegisterFilesViewContribution implements IWorkbenchContribution {
 
 	static readonly ID = 'sessions.registerFilesView';
 
-	constructor() {
+	constructor(
+		@IProductService productService: IProductService,
+	) {
 		const viewsRegistry = Registry.as<IViewsRegistry>(ViewContainerExtensions.ViewsRegistry);
+		if (productService.chipOSWelcome) {
+			viewsRegistry.registerViews([{
+				id: CHIPOS_ARTIFACTS_VIEW_ID,
+				name: localize2('artifacts', "Artifacts"),
+				singleViewPaneContainerTitle: localize('artifacts', "Artifacts"),
+				containerIcon: artifactsViewIcon,
+				ctorDescriptor: new SyncDescriptor(ChipOSArtifactsView),
+				canToggleVisibility: false,
+				canMoveView: false,
+				when: IsPhoneLayoutContext.negate(),
+				windowEnablement: WindowEnablement.Sessions,
+			}], filesViewContainer);
+			return;
+		}
 
 		// Re-register the explorer view inside the new Files container
 		viewsRegistry.registerViews([{

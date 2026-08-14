@@ -5,9 +5,12 @@
 import './media/openInAgents.css';
 import { $, append } from '../../../../../base/browser/dom.js';
 import { BaseActionViewItem, IBaseActionViewItemOptions } from '../../../../../base/browser/ui/actionbar/actionViewItems.js';
+import { IManagedHover } from '../../../../../base/browser/ui/hover/hover.js';
 import { getDefaultHoverDelegate } from '../../../../../base/browser/ui/hover/hoverDelegateFactory.js';
 import { IAction } from '../../../../../base/common/actions.js';
+import { Codicon } from '../../../../../base/common/codicons.js';
 import { Disposable } from '../../../../../base/common/lifecycle.js';
+import { ThemeIcon } from '../../../../../base/common/themables.js';
 import { ServicesAccessor } from '../../../../../editor/browser/editorExtensions.js';
 import { localize, localize2 } from '../../../../../nls.js';
 import { IActionViewItemService } from '../../../../../platform/actions/browser/actionViewItemService.js';
@@ -24,7 +27,7 @@ import { IProductService } from '../../../../../platform/product/common/productS
 import { Schemas } from '../../../../../base/common/network.js';
 import { URI, UriComponents } from '../../../../../base/common/uri.js';
 import { IWorkspaceContextService, WorkbenchState } from '../../../../../platform/workspace/common/workspace.js';
-import { IsSessionsWindowContext } from '../../../../common/contextkeys.js';
+import { IsAuxiliaryWindowContext, IsSessionsWindowContext } from '../../../../common/contextkeys.js';
 import { ToggleTitleBarConfigAction } from '../../../../browser/parts/titlebar/titlebarActions.js';
 import { IWorkbenchContribution } from '../../../../common/contributions.js';
 import { CHAT_CATEGORY } from '../../browser/actions/chatActions.js';
@@ -39,10 +42,14 @@ import { CommandsRegistry, ICommandService } from '../../../../../platform/comma
 import { ITelemetryService } from '../../../../../platform/telemetry/common/telemetry.js';
 import { IConfigurationService } from '../../../../../platform/configuration/common/configuration.js';
 import { AgentsWindowOpenSource, isAgentsWindowOpenSource } from '../../../../../platform/window/common/window.js';
+import { ChipOSInlineSoloModeContext } from './chipOSSoloWorkbenchContribution.js';
 
 const OPEN_WORKSPACE_IN_AGENTS_WINDOW_TITLE = localize2('openWorkspaceInAgentsWindow', "Open in Agents");
 const OPEN_WORKSPACE_IN_AGENTS_WINDOW_CHAT_TITLE_COMMAND_ID = 'workbench.action.chat.openWorkspaceInAgentsWindow.chatTitle';
 const OPEN_WORKSPACE_IN_AGENTS_WINDOW_TITLE_BAR_COMMAND_ID = 'workbench.action.chat.openWorkspaceInAgentsWindow.titleBar';
+const CHIPOS_TOGGLE_INLINE_SOLO_COMMAND_ID = 'workbench.action.chipos.toggleInlineSolo';
+const CHIPOS_TOGGLE_SOLO_HISTORY_COMMAND_ID = 'workbench.action.chipos.toggleSoloHistory';
+const CHIPOS_TOGGLE_SOLO_ARTIFACT_COMMAND_ID = 'workbench.action.chipos.toggleSoloArtifact';
 
 async function openCurrentWorkspaceInAgentsWindow(accessor: ServicesAccessor, source: AgentsWindowOpenSource): Promise<void> {
 	const nativeHostService = accessor.get(INativeHostService);
@@ -98,14 +105,21 @@ export class OpenWorkspaceInAgentsWindowTitleBarAction extends Action2 {
 	constructor() {
 		super({
 			id: OPEN_WORKSPACE_IN_AGENTS_WINDOW_TITLE_BAR_COMMAND_ID,
-			title: OPEN_WORKSPACE_IN_AGENTS_WINDOW_TITLE,
-			precondition: OPEN_AGENTS_WINDOW_PRECONDITION,
+			title: localize2('switchToSoloMode', "Switch to SOLO Mode"),
+			precondition: ContextKeyExpr.and(IsSessionsWindowContext.toNegated(), IsAuxiliaryWindowContext.toNegated()),
 			f1: false,
+			keybinding: {
+				weight: KeybindingWeight.SessionsContrib,
+				primary: KeyMod.CtrlCmd | KeyMod.Alt | KeyCode.Backslash,
+				when: ContextKeyExpr.and(IsSessionsWindowContext.toNegated(), IsAuxiliaryWindowContext.toNegated()),
+			},
 			menu: {
-				id: MenuId.TitleBarAdjacentCenter,
+				id: MenuId.TitleBarLeftLayout,
+				group: 'navigation',
 				order: -1000,
 				when: ContextKeyExpr.and(
-					OPEN_AGENTS_WINDOW_PRECONDITION,
+					IsSessionsWindowContext.toNegated(),
+					IsAuxiliaryWindowContext.toNegated(),
 					ContextKeyExpr.notEquals(`config.${ChatConfiguration.TitleBarOpenInAgentsWindowEnabled}`, false),
 				),
 			},
@@ -113,7 +127,93 @@ export class OpenWorkspaceInAgentsWindowTitleBarAction extends Action2 {
 	}
 
 	async run(accessor: ServicesAccessor): Promise<void> {
+		if (accessor.get(IProductService).chipOSWelcome) {
+			await accessor.get(ICommandService).executeCommand(CHIPOS_TOGGLE_INLINE_SOLO_COMMAND_ID);
+			return;
+		}
 		await accessor.get(ICommandService).executeCommand(OPEN_WORKSPACE_IN_AGENTS_WINDOW_COMMAND_ID, { source: AgentsWindowOpenSource.TitleBar });
+	}
+}
+
+/** Toggles ChipOS' History Region while the inline Solo Surface is active. */
+export class ToggleChipOSSoloHistoryAction extends Action2 {
+	constructor() {
+		super({
+			id: CHIPOS_TOGGLE_SOLO_HISTORY_COMMAND_ID,
+			title: localize2('toggleChipOSSoloHistory', "Toggle History Region"),
+			category: CHAT_CATEGORY,
+			precondition: ChipOSInlineSoloModeContext,
+			f1: true,
+			keybinding: {
+				weight: KeybindingWeight.SessionsContrib,
+				primary: KeyMod.CtrlCmd | KeyMod.Alt | KeyCode.KeyT,
+				mac: { primary: KeyMod.CtrlCmd | KeyMod.WinCtrl | KeyCode.KeyT },
+				when: ChipOSInlineSoloModeContext,
+			},
+		});
+	}
+
+	async run(accessor: ServicesAccessor): Promise<void> {
+		await accessor.get(ICommandService).executeCommand('chipos.setSurfaceMode', 'toggleHistory');
+	}
+}
+
+/** Toggles ChipOS' Artifact Region while the inline Solo Surface is active. */
+export class ToggleChipOSSoloArtifactAction extends Action2 {
+	constructor() {
+		super({
+			id: CHIPOS_TOGGLE_SOLO_ARTIFACT_COMMAND_ID,
+			title: localize2('toggleChipOSSoloArtifact', "Toggle Artifact Region"),
+			category: CHAT_CATEGORY,
+			precondition: ChipOSInlineSoloModeContext,
+			f1: true,
+			keybinding: {
+				weight: KeybindingWeight.SessionsContrib,
+				primary: KeyMod.CtrlCmd | KeyMod.Alt | KeyCode.Slash,
+				when: ChipOSInlineSoloModeContext,
+			},
+		});
+	}
+
+	async run(accessor: ServicesAccessor): Promise<void> {
+		await accessor.get(ICommandService).executeCommand('chipos.setSurfaceMode', 'toggleArtifact');
+	}
+}
+
+/** Consumes an IDE layout shortcut that must not mutate hidden parts in SOLO. */
+abstract class BlockChipOSSoloLayoutShortcutAction extends Action2 {
+	constructor(id: string, title: string, keybinding: number, secondary?: number[]) {
+		super({
+			id,
+			title,
+			precondition: ChipOSInlineSoloModeContext,
+			f1: false,
+			keybinding: {
+				weight: KeybindingWeight.SessionsContrib,
+				primary: keybinding,
+				secondary,
+				when: ChipOSInlineSoloModeContext,
+			},
+		});
+	}
+
+	run(): void { }
+}
+
+export class BlockChipOSSoloPrimarySideBarShortcutAction extends BlockChipOSSoloLayoutShortcutAction {
+	constructor() {
+		super('workbench.action.chipos.blockSoloPrimarySideBarShortcut', localize('blockSoloPrimarySideBarShortcut', "Primary Side Bar Shortcut Disabled in SOLO"), KeyMod.CtrlCmd | KeyCode.KeyB);
+	}
+}
+
+export class BlockChipOSSoloSecondarySideBarShortcutAction extends BlockChipOSSoloLayoutShortcutAction {
+	constructor() {
+		super(
+			'workbench.action.chipos.blockSoloSecondarySideBarShortcut',
+			localize('blockSoloSecondarySideBarShortcut', "Secondary Side Bar Shortcut Disabled in SOLO"),
+			KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.KeyB,
+			[KeyMod.CtrlCmd | KeyMod.Alt | KeyCode.KeyB],
+		);
 	}
 }
 
@@ -226,17 +326,18 @@ export class OpenChatSessionInAgentsWindowAction extends Action2 {
 	}
 }
 
-/**
- * Renders the "Open in Agents" titlebar entry as an icon-only button that
- * expands to reveal a label on hover / keyboard focus.
- */
+/** Renders the IDE → SOLO mode switch in the leading titlebar toolbar. */
 class OpenWorkspaceInAgentsTitleBarWidget extends BaseActionViewItem {
+	private ideSegment: HTMLElement | undefined;
+	private soloSegment: HTMLElement | undefined;
+	private managedHover: IManagedHover | undefined;
 
 	constructor(
 		action: IAction,
 		options: IBaseActionViewItemOptions | undefined,
 		@IHoverService private readonly hoverService: IHoverService,
 		@IKeybindingService private readonly keybindingService: IKeybindingService,
+		@IContextKeyService private readonly contextKeyService: IContextKeyService,
 	) {
 		super(undefined, action, options);
 	}
@@ -244,19 +345,46 @@ class OpenWorkspaceInAgentsTitleBarWidget extends BaseActionViewItem {
 	override render(container: HTMLElement): void {
 		super.render(container);
 
-		container.classList.add('open-in-agents-titlebar-widget');
-		container.setAttribute('role', 'button');
+		container.classList.add('chipos-mode-switcher');
+		container.setAttribute('role', 'switch');
 
-		const label = this.action.label;
-		const hoverText = this.keybindingService.appendKeybinding(localize('openInAgentsHover', "Open in Agents Window"), OPEN_AGENTS_WINDOW_COMMAND_ID);
-		container.setAttribute('aria-label', hoverText);
-		this._register(this.hoverService.setupManagedHover(getDefaultHoverDelegate('element'), container, hoverText));
+		this.ideSegment = append(container, $('span.chipos-mode-switcher-segment'));
+		this.ideSegment.textContent = localize('ideModeLabel', "IDE");
 
-		const icon = append(container, $('span.open-in-agents-titlebar-widget-icon'));
+		this.soloSegment = append(container, $('span.chipos-mode-switcher-segment'));
+		const icon = append(this.soloSegment, $('span.chipos-mode-switcher-icon'));
+		icon.classList.add(...ThemeIcon.asClassNameArray(Codicon.agent));
 		icon.setAttribute('aria-hidden', 'true');
+		const label = append(this.soloSegment, $('span.chipos-mode-switcher-label'));
+		label.textContent = localize('soloModeLabel', "SOLO");
 
-		const labelEl = append(container, $('span.open-in-agents-titlebar-widget-label'));
-		labelEl.textContent = label;
+		this.managedHover = this._register(this.hoverService.setupManagedHover(getDefaultHoverDelegate('element'), container, ''));
+		this.updateMode(container);
+		this._register(this.contextKeyService.onDidChangeContext(event => {
+			if (event.affectsSome(new Set([ChipOSInlineSoloModeContext.key]))) {
+				this.updateMode(container);
+			}
+		}));
+	}
+
+	private updateMode(container: HTMLElement): void {
+		const solo = this.contextKeyService.getContextKeyValue<boolean>(ChipOSInlineSoloModeContext.key) === true;
+		container.classList.toggle('chipos-mode-switcher-solo', solo);
+		container.setAttribute('aria-checked', String(solo));
+		this.ideSegment?.classList.toggle('chipos-mode-switcher-current', !solo);
+		this.ideSegment?.classList.toggle('chipos-mode-switcher-target', solo);
+		this.soloSegment?.classList.toggle('chipos-mode-switcher-current', solo);
+		this.soloSegment?.classList.toggle('chipos-mode-switcher-target', !solo);
+		this.ideSegment?.toggleAttribute('aria-current', !solo);
+		this.soloSegment?.toggleAttribute('aria-current', solo);
+
+		const hoverText = solo
+			? localize('switchToIdeModeHover', "SOLO mode. Switch to IDE mode")
+			: localize('switchToSoloModeHover', "IDE mode. Switch to SOLO mode");
+		const accessibleLabel = this.keybindingService.appendKeybinding(hoverText, OPEN_WORKSPACE_IN_AGENTS_WINDOW_TITLE_BAR_COMMAND_ID);
+		container.setAttribute('aria-label', accessibleLabel);
+		container.title = accessibleLabel;
+		this.managedHover?.update(accessibleLabel);
 	}
 }
 
@@ -271,7 +399,7 @@ export class OpenWorkspaceInAgentsContribution extends Disposable implements IWo
 		@IProductService productService: IProductService,
 	) {
 		super();
-		this._register(actionViewItemService.register(MenuId.TitleBarAdjacentCenter, OPEN_WORKSPACE_IN_AGENTS_WINDOW_TITLE_BAR_COMMAND_ID, (action, options) => {
+		this._register(actionViewItemService.register(MenuId.TitleBarLeftLayout, OPEN_WORKSPACE_IN_AGENTS_WINDOW_TITLE_BAR_COMMAND_ID, (action, options) => {
 			return instantiationService.createInstance(OpenWorkspaceInAgentsTitleBarWidget, action, options);
 		}, undefined));
 	}

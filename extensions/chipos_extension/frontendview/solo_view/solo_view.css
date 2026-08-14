@@ -1,0 +1,582 @@
+/* Solo page semantics
+ *
+ * soloSurface (horizontal)
+ * ├─ historyRegion      = historyBar + historyMain
+ * ├─ conversationRegion = conversationBar + conversationMain
+ * └─ artifactRegion     = artifactBar + artifactMain
+ *
+ * The regions never unmount. IDE mode only changes their presentation so the
+ * conversation DOM, input state and WebSocket-backed session state survive.
+ */
+.solo-surface,
+.solo-conversation-region {
+  display: contents;
+}
+
+.solo-title-bar,
+.solo-history-region,
+.solo-artifact-region,
+.solo-region-sash,
+.solo-region-restore {
+  display: none;
+}
+
+body.chipos-solo {
+  min-width: 760px;
+}
+
+body.chipos-solo .solo-surface {
+  display: grid;
+  grid-template-columns: var(--solo-history-width) var(--solo-history-sash-width) var(--solo-conversation-width) var(--solo-artifact-sash-width) var(--solo-artifact-width);
+  grid-template-rows: minmax(0, 1fr);
+  width: var(--solo-viewport-width, 100%);
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+body.chipos-solo .solo-region {
+  display: flex;
+  grid-row: 1;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--vscode-sideBar-background, var(--vscode-editor-background));
+}
+
+body.chipos-solo .solo-history-region {
+  grid-column: 1;
+  border-right: var(--vscode-strokeThickness, 1px) solid var(--vscode-panel-border);
+}
+
+body.chipos-solo .solo-conversation-region {
+  grid-column: 3;
+  background: var(--vscode-editor-background);
+}
+
+body.chipos-solo .solo-artifact-region {
+  grid-column: 5;
+  border-left: var(--vscode-strokeThickness, 1px) solid var(--vscode-panel-border);
+}
+
+body.chipos-solo .solo-region-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: 0;
+}
+
+body.chipos-solo .solo-conversation-main {
+  height: auto;
+  min-width: 360px;
+}
+
+body.chipos-solo .assistant-messages {
+  padding-inline: clamp(24px, 6vw, 96px);
+}
+
+body.chipos-solo .input-card {
+  margin: 12px clamp(24px, 6vw, 96px) 20px;
+}
+
+/* Match the standard IDE part title height (PartLayout.TITLE_HEIGHT). Each
+ * title bar fills its owning region so later content and animations can remain
+ * scoped to History, Conversation, or Artifact independently. */
+.solo-title-bar {
+	position: relative;
+	z-index: 3;
+	box-sizing: border-box;
+	flex: 0 0 35px;
+	width: 100%;
+	height: 35px;
+	min-width: 0;
+	border-bottom: var(--vscode-strokeThickness, 1px) solid var(--vscode-panel-border);
+	background: var(--vscode-sideBar-background, var(--vscode-editor-background));
+}
+
+body.chipos-solo .solo-title-bar {
+	display: flex;
+}
+
+.solo-history-title-bar,
+.solo-conversation-title-bar,
+.solo-artifact-title-bar {
+	align-items: center;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 0 10px 0 12px;
+}
+
+.solo-history-title-bar,
+.solo-conversation-title-bar {
+	flex-direction: row;
+}
+
+.solo-conversation-identity {
+  display: flex;
+  align-items: baseline;
+  min-width: 0;
+  gap: 6px;
+}
+
+.solo-conversation-identity strong,
+.solo-region-heading strong {
+  font-size: 14px;
+  font-weight: var(--vscode-fontWeight-semiBold, 600);
+}
+
+.solo-conversation-identity span,
+.solo-region-heading span,
+.solo-history-empty,
+.solo-artifact-output-empty,
+.solo-artifact-tool-chooser > span {
+  color: var(--vscode-descriptionForeground);
+  font-size: 11px;
+  line-height: 1.5;
+}
+
+.solo-bar-action.solo-conversation-exit-to-ide {
+  width: auto;
+  height: 24px;
+  padding: 2px;
+  gap: 0;
+  border: var(--vscode-strokeThickness, 1px) solid var(--vscode-commandCenter-border, var(--vscode-panel-border));
+  border-radius: var(--vscode-cornerRadius-medium, 6px);
+  background: var(--vscode-commandCenter-background, var(--vscode-input-background));
+  white-space: nowrap;
+}
+
+.solo-bar-action.solo-conversation-exit-to-ide:hover {
+  background: var(--vscode-commandCenter-activeBackground, var(--vscode-toolbar-hoverBackground));
+  border-color: var(--vscode-commandCenter-activeBorder, var(--vscode-focusBorder));
+}
+
+.solo-mode-switcher-segment {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 100%;
+  padding: 0 6px;
+  border-radius: var(--vscode-cornerRadius-small, 4px);
+  color: var(--vscode-descriptionForeground);
+}
+
+.solo-mode-switcher-segment-current {
+  color: var(--vscode-titleBar-activeForeground, var(--vscode-foreground));
+  background: var(--vscode-toolbar-activeBackground, var(--vscode-toolbar-hoverBackground));
+  font-weight: var(--vscode-fontWeight-semiBold, 600);
+}
+
+.solo-mode-switcher-icon {
+  width: 14px;
+  height: 14px;
+  flex: 0 0 auto;
+}
+
+.solo-region-heading {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 2px;
+}
+
+.solo-history-bar-actions,
+.solo-artifact-bar-actions,
+.solo-artifact-editor-companion-actions {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: row;
+  align-items: center;
+  gap: 4px;
+}
+
+.solo-bar-action {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--vscode-cornerRadius-small, 4px);
+  color: var(--vscode-icon-foreground, var(--vscode-foreground));
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+}
+
+.solo-bar-action:hover,
+.solo-bar-action[aria-pressed="true"] {
+  background: var(--vscode-toolbar-hoverBackground);
+}
+
+.solo-bar-action:focus-visible {
+  outline: var(--vscode-strokeThickness, 1px) solid var(--vscode-focusBorder);
+  outline-offset: calc(-1 * var(--vscode-strokeThickness, 1px));
+}
+
+.solo-region-sash {
+  grid-row: 1;
+  z-index: 15;
+  cursor: col-resize;
+  touch-action: none;
+  background: transparent;
+}
+
+body.chipos-solo .solo-region-sash {
+  display: block;
+}
+
+body.chipos-solo .solo-history-sash { grid-column: 2; }
+body.chipos-solo .solo-artifact-sash { grid-column: 4; }
+
+body.chipos-solo .solo-region-sash:hover,
+body.chipos-solo .solo-region-sash:focus-visible,
+body.chipos-solo .solo-region-sash.dragging {
+  background: var(--vscode-sash-hoverBorder, var(--vscode-focusBorder));
+  outline: none;
+}
+
+body.chipos-solo.solo-history-collapsed {
+  --solo-history-width: 0px;
+  --solo-history-sash-width: 0px;
+}
+
+body.chipos-solo.solo-history-collapsed .solo-history-region,
+body.chipos-solo.solo-history-collapsed .solo-history-sash {
+  visibility: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(-16px);
+}
+
+body.chipos-solo.solo-artifact-collapsed {
+  --solo-artifact-width: 0px;
+  --solo-artifact-sash-width: 0px;
+}
+
+body.chipos-solo.solo-artifact-collapsed .solo-artifact-region,
+body.chipos-solo.solo-artifact-collapsed .solo-artifact-sash {
+  visibility: hidden;
+  pointer-events: none;
+  opacity: 0;
+  transform: translateX(16px);
+}
+
+.solo-region-restore {
+  position: fixed;
+  top: 50%;
+  z-index: 30;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 48px;
+  padding: 0;
+  border: var(--vscode-strokeThickness, 1px) solid var(--vscode-panel-border);
+  color: var(--vscode-icon-foreground, var(--vscode-foreground));
+  background: var(--vscode-sideBar-background, var(--vscode-editor-background));
+  box-shadow: 0 2px 8px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.22));
+  cursor: pointer;
+  transform: translateY(-50%);
+}
+
+.solo-history-restore {
+  left: 0;
+  border-left: 0;
+  border-radius: 0 var(--vscode-cornerRadius-medium, 6px) var(--vscode-cornerRadius-medium, 6px) 0;
+}
+
+.solo-artifact-restore {
+  right: 0;
+  border-right: 0;
+  border-radius: var(--vscode-cornerRadius-medium, 6px) 0 0 var(--vscode-cornerRadius-medium, 6px);
+}
+
+body.chipos-solo.solo-history-collapsed .solo-history-restore,
+body.chipos-solo.solo-artifact-collapsed .solo-artifact-restore {
+  display: inline-flex;
+  animation: solo-restore-in 160ms ease-out both;
+}
+
+.solo-region-restore:hover { background: var(--vscode-toolbar-hoverBackground); }
+.solo-region-restore:focus-visible { outline: var(--vscode-strokeThickness, 1px) solid var(--vscode-focusBorder); outline-offset: -2px; }
+
+@keyframes solo-restore-in {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.solo-history-main {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+}
+
+.solo-artifact-title-bar {
+	display: flex;
+}
+
+/* Artifact retains its tool tabs below its own title bar. This chrome is
+ * measured as one unit so native Artifact tools still start below both rows. */
+.solo-artifact-chrome {
+	flex: 0 0 auto;
+	width: 100%;
+	min-width: 0;
+}
+
+.solo-artifact-tool-bar {
+	display: flex;
+	flex: 0 0 auto;
+	flex-direction: column;
+	width: 100%;
+	min-width: 0;
+	border-bottom: var(--vscode-strokeThickness, 1px) solid var(--vscode-panel-border);
+	background: var(--vscode-sideBar-background, var(--vscode-editor-background));
+}
+
+.solo-artifact-tool-add-wrap { position: relative; }
+
+.solo-artifact-tool-menu {
+  position: fixed;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  min-width: 128px;
+  padding: 4px;
+  border: var(--vscode-strokeThickness, 1px) solid var(--vscode-menu-border, var(--vscode-panel-border));
+  border-radius: var(--vscode-cornerRadius-large, 8px);
+  color: var(--vscode-menu-foreground, var(--vscode-foreground));
+  background: var(--vscode-menu-background, var(--vscode-editorWidget-background));
+  box-shadow: 0 4px 14px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.35));
+}
+
+.solo-artifact-tool-menu-item,
+.solo-artifact-tool-choice {
+  min-height: 28px;
+  padding: 4px 10px;
+  border: 0;
+  border-radius: var(--vscode-cornerRadius-small, 4px);
+  color: inherit;
+  background: transparent;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.solo-artifact-tool-menu-item:hover,
+.solo-artifact-tool-menu-item:focus-visible,
+.solo-artifact-tool-choice:hover,
+.solo-artifact-tool-choice:focus-visible {
+  color: var(--vscode-menu-selectionForeground, var(--vscode-list-activeSelectionForeground));
+  background: var(--vscode-menu-selectionBackground, var(--vscode-list-activeSelectionBackground));
+  outline: none;
+}
+
+.solo-artifact-tool-tabs,
+.solo-artifact-tool-item-tabs {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: none;
+}
+
+.solo-artifact-tool-tabs::-webkit-scrollbar,
+.solo-artifact-tool-item-tabs::-webkit-scrollbar { display: none; }
+
+.solo-artifact-tool-tabs {
+  min-height: 34px;
+  padding: 0 6px;
+  gap: 2px;
+}
+
+.solo-artifact-tool-tabs:empty { display: none; }
+
+.solo-artifact-tool-tab-shell {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  max-width: 180px;
+  height: 32px;
+  border-radius: var(--vscode-cornerRadius-small, 4px);
+}
+
+.solo-artifact-tool-tab-shell:hover { background: var(--vscode-list-hoverBackground); }
+
+.solo-artifact-tool-tab {
+  position: relative;
+  min-width: 0;
+  height: 32px;
+  padding: 0 4px 0 8px;
+  border: 0;
+  color: var(--vscode-descriptionForeground);
+  background: transparent;
+  font: inherit;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.solo-artifact-tool-tab[aria-selected="true"] {
+  color: var(--vscode-foreground);
+}
+
+.solo-artifact-tool-tab[aria-selected="true"]::after {
+  content: '';
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 4px;
+  height: 2px;
+  background: var(--vscode-focusBorder);
+}
+
+.solo-artifact-tool-close {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  margin-right: 2px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--vscode-cornerRadius-small, 4px);
+  color: var(--vscode-descriptionForeground);
+  background: transparent;
+  font-size: 16px;
+  cursor: pointer;
+}
+
+.solo-artifact-tool-close:hover {
+  color: var(--vscode-foreground);
+  background: var(--vscode-toolbar-hoverBackground);
+}
+
+.solo-artifact-tool-tab:focus-visible,
+.solo-artifact-tool-close:focus-visible,
+.solo-artifact-inner-tab:focus-visible {
+  outline: var(--vscode-strokeThickness, 1px) solid var(--vscode-focusBorder);
+  outline-offset: calc(-1 * var(--vscode-strokeThickness, 1px));
+}
+
+.solo-artifact-active-tool-bar {
+  display: none;
+  align-items: center;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0 6px 4px 8px;
+  gap: 6px;
+}
+
+body.solo-artifact-has-tool .solo-artifact-active-tool-bar {
+  display: flex;
+}
+
+.solo-artifact-tool-item-tabs {
+  flex: 1 1 auto;
+  gap: 4px;
+}
+
+.solo-artifact-inner-tab {
+  flex: 0 0 auto;
+  max-width: 160px;
+  height: 26px;
+  padding: 0 8px;
+  border: var(--vscode-strokeThickness, 1px) solid transparent;
+  border-radius: var(--vscode-cornerRadius-small, 4px);
+  color: var(--vscode-descriptionForeground);
+  background: transparent;
+  font: inherit;
+  font-size: 11px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.solo-artifact-inner-tab[aria-selected="true"] {
+  color: var(--vscode-foreground);
+  border-color: var(--vscode-panel-border);
+  background: var(--vscode-list-activeSelectionBackground);
+}
+
+.solo-artifact-inner-tab:hover { color: var(--vscode-foreground); background: var(--vscode-list-hoverBackground); }
+
+.solo-artifact-main {
+  position: relative;
+  overflow: auto;
+  background: var(--vscode-editor-background);
+}
+
+.solo-artifact-tool-chooser,
+.solo-artifact-outputs {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+}
+
+.solo-artifact-tool-chooser {
+  min-height: 180px;
+  justify-content: center;
+}
+
+body.solo-artifact-has-tool .solo-artifact-tool-chooser { display: none; }
+
+.solo-artifact-tool-choices {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.solo-artifact-tool-choice {
+  border: var(--vscode-strokeThickness, 1px) solid var(--vscode-panel-border);
+  background: var(--vscode-sideBar-background, var(--vscode-editor-background));
+  text-align: center;
+}
+
+.solo-artifact-outputs { padding-top: 4px; }
+
+.solo-artifact-output-count {
+  min-width: 20px;
+  padding: 2px 6px;
+  border-radius: var(--vscode-cornerRadius-circle, 9999px);
+  color: var(--vscode-badge-foreground);
+  background: var(--vscode-badge-background);
+  text-align: center;
+}
+
+.solo-artifact-outputs-section { display: flex; flex-direction: column; gap: 8px; }
+.solo-artifact-outputs-heading { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.solo-artifact-outputs-section h3 { font-size: 12px; font-weight: var(--vscode-fontWeight-semiBold, 600); }
+.solo-artifact-output-items { display: flex; flex-direction: column; gap: 4px; }
+
+.solo-artifact-output-item {
+  min-width: 0;
+  padding: 8px;
+  border: var(--vscode-strokeThickness, 1px) solid var(--vscode-panel-border);
+  border-radius: var(--vscode-cornerRadius-small, 4px);
+  color: var(--vscode-foreground);
+  background: var(--vscode-editor-background);
+  font: inherit;
+  text-align: left;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  cursor: pointer;
+}
+
+.solo-artifact-output-item:hover { background: var(--vscode-list-hoverBackground); }
+.solo-artifact-output-item:focus-visible { outline: var(--vscode-strokeThickness, 1px) solid var(--vscode-focusBorder); outline-offset: -1px; }
+
+@media (max-width: 880px) {
+  body.chipos-solo .solo-conversation-main { min-width: 760px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.chipos-solo * { scroll-behavior: auto !important; }
+}

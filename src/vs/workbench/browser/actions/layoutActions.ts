@@ -178,6 +178,7 @@ MenuRegistry.appendMenuItem(MenuId.LayoutControlMenu, {
 	group: '1_workbench_layout',
 	when: ContextKeyExpr.and(
 		IsAuxiliaryWindowContext.negate(),
+		ContextKeyExpr.not('chiposInlineSoloMode'),
 		ContextKeyExpr.equals('config.workbench.layoutControl.type', 'menu')
 	)
 });
@@ -292,6 +293,7 @@ export class ToggleSidebarVisibilityAction extends Action2 {
 		super({
 			id: ToggleSidebarVisibilityAction.ID,
 			title: localize2('toggleSidebar', 'Toggle Primary Side Bar Visibility'),
+			precondition: ContextKeyExpr.not('chiposInlineSoloMode'),
 			toggled: {
 				condition: SideBarVisibleContext,
 				title: localize('primary sidebar', "Primary Side Bar"),
@@ -310,6 +312,7 @@ export class ToggleSidebarVisibilityAction extends Action2 {
 				{
 					id: MenuId.LayoutControlMenuSubmenu,
 					group: '0_workbench_layout',
+					when: ContextKeyExpr.not('chiposInlineSoloMode'),
 					order: 0
 				},
 				{
@@ -361,6 +364,7 @@ MenuRegistry.appendMenuItems([
 			},
 			when: ContextKeyExpr.and(
 				IsAuxiliaryWindowContext.negate(),
+				ContextKeyExpr.not('chiposInlineSoloMode'),
 				ContextKeyExpr.or(
 					ContextKeyExpr.equals('config.workbench.layoutControl.type', 'toggles'),
 					ContextKeyExpr.equals('config.workbench.layoutControl.type', 'both')),
@@ -380,6 +384,7 @@ MenuRegistry.appendMenuItems([
 			},
 			when: ContextKeyExpr.and(
 				IsAuxiliaryWindowContext.negate(),
+				ContextKeyExpr.not('chiposInlineSoloMode'),
 				ContextKeyExpr.or(
 					ContextKeyExpr.equals('config.workbench.layoutControl.type', 'toggles'),
 					ContextKeyExpr.equals('config.workbench.layoutControl.type', 'both')),
@@ -1421,17 +1426,20 @@ registerAction2(class CustomizeLayoutAction extends Action2 {
 		super({
 			id: 'workbench.action.customizeLayout',
 			title: localize2('customizeLayout', "Customize Layout..."),
+			precondition: ContextKeyExpr.not('chiposInlineSoloMode'),
 			f1: true,
 			icon: configureLayoutIcon,
 			menu: [
 				{
 					id: MenuId.LayoutControlMenuSubmenu,
 					group: 'z_end',
+					when: ContextKeyExpr.not('chiposInlineSoloMode'),
 				},
 				{
 					id: MenuId.LayoutControlMenu,
 					when: ContextKeyExpr.and(
 						IsAuxiliaryWindowContext.toNegated(),
+						ContextKeyExpr.not('chiposInlineSoloMode'),
 						ContextKeyExpr.equals('config.workbench.layoutControl.type', 'both'),
 						EditorActionsInTitleBar.negate()
 					),
@@ -1441,6 +1449,7 @@ registerAction2(class CustomizeLayoutAction extends Action2 {
 					id: MenuId.LayoutControlMenu,
 					when: ContextKeyExpr.and(
 						IsAuxiliaryWindowContext.toNegated(),
+						ContextKeyExpr.not('chiposInlineSoloMode'),
 						ContextKeyExpr.equals('config.workbench.layoutControl.type', 'both'),
 						EditorActionsInTitleBar
 					),

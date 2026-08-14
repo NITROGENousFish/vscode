@@ -56,6 +56,8 @@ export interface ISessionWorktreeConfiguration {
  * the provider or session type.
  */
 export interface ISessionModelPickerOptions {
+	/** Whether the shared language-model picker is rendered for this provider. */
+	readonly showModelPicker?: boolean;
 	/** Whether to group models by vendor/family in the picker. */
 	readonly useGroupedModelPicker: boolean;
 	/** Whether to surface featured models. */
@@ -170,9 +172,6 @@ export interface ISessionsProvider {
 	/**
 	 * Optional. Fires when a temporary (untitled) session is atomically replaced
 	 * by a committed session after the first turn.
-	 *
-	 * @internal This is an implementation detail of the Copilot Chat sessions
-	 * provider. Do not implement or consume this event in other providers.
 	 */
 	readonly onDidReplaceSession?: Event<{ readonly from: ISession; readonly to: ISession }>;
 

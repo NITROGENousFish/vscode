@@ -1,0 +1,16 @@
+{
+	"compilerOptions": {
+		"module": "commonjs",
+		"target": "ES2021",
+		"lib": ["ES2021"],
+		"strict": true,
+		"esModuleInterop": true,
+		"skipLibCheck": true,
+		"types": ["node", "vscode", "ws"],
+		"forceConsistentCasingInFileNames": true,
+		"resolveJsonModule": true,
+		"noEmit": true
+	},
+	"include": ["backend_logic/**/*.ts"],
+	"exclude": ["node_modules", "dist"]
+}

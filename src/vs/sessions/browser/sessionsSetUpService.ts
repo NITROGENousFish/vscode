@@ -146,6 +146,21 @@ class SessionsSetUpWidget extends Disposable {
 	}
 
 	private _start(): void {
+		// Chip OS supplies its own session provider and welcome experience. Its
+		// Solo workbench must not be blocked by the default GitHub Copilot
+		// entitlement gate, which belongs to the upstream Agents product flow.
+		if (this.productService.chipOSWelcome) {
+			this.logService.info('[sessions welcome] Chip OS product detected; skipping GitHub Copilot setup');
+			void this._ensureAIFeaturesEnabled().then(
+				() => this.onCompleted(),
+				error => {
+					this.logService.error('[sessions welcome] Failed to enable AI features for Chip OS Solo:', error);
+					this.onCompleted();
+				}
+			);
+			return;
+		}
+
 		if (!this.productService.defaultChatAgent?.chatExtensionId) {
 			this.onCompleted();
 			return;

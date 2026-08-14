@@ -63,6 +63,7 @@ export class ExtensionEnablementService extends Disposable implements IWorkbench
 
 	// Sessions window allow-list (lowercased extension ids)
 	private readonly _sessionsWindowAllowedExtensions: ReadonlySet<string>;
+	private readonly _disableDefaultChatExtensionInSessionsWindow: boolean;
 
 	private _maliciousExtensionsCache: ReadonlyArray<MaliciousExtensionInfo> | undefined;
 
@@ -116,6 +117,7 @@ export class ExtensionEnablementService extends Disposable implements IWorkbench
 		this._completionsExtensionId = productService.defaultChatAgent?.extensionId.toLowerCase();
 		this._chatExtensionId = productService.defaultChatAgent?.chatExtensionId.toLowerCase();
 		this._sessionsWindowAllowedExtensions = new Set<string>((productService.sessionsWindowAllowedExtensions ?? []).map(id => id.toLowerCase()));
+		this._disableDefaultChatExtensionInSessionsWindow = !!productService.chipOSWelcome;
 		const unificationExtensions = [this._completionsExtensionId, this._chatExtensionId].filter(id => !!id);
 
 		// Disabling extension unification should immediately disable the unified extension flow
@@ -677,7 +679,7 @@ export class ExtensionEnablementService extends Disposable implements IWorkbench
 		// Built-in extensions are enabled in sessions window except the chat extension and extensions that contribute not supported features.
 		if (extension.isBuiltin) {
 			if (extension.identifier.id.toLowerCase() === this._chatExtensionId) {
-				return false;
+				return this._disableDefaultChatExtensionInSessionsWindow;
 			}
 
 			const contributes = extension.manifest.contributes;

@@ -1201,6 +1201,9 @@ export class ChatInputPart extends Disposable implements IHistoryNavigationWidge
 	}
 
 	public openModelPicker(): void {
+		if (this._hideModelPickerInChipOSSolo()) {
+			return;
+		}
 		if (this.chatPhoneInputPresenter.enabled.get()) {
 			this._showCombinedPhonePickerSheet();
 			return;
@@ -1209,11 +1212,15 @@ export class ChatInputPart extends Disposable implements IHistoryNavigationWidge
 	}
 
 	public openModePicker(): void {
-		if (this.chatPhoneInputPresenter.enabled.get()) {
+		if (this.chatPhoneInputPresenter.enabled.get() && !this._hideModelPickerInChipOSSolo()) {
 			this._showCombinedPhonePickerSheet();
 			return;
 		}
 		this.modeWidget?.show();
+	}
+
+	private _hideModelPickerInChipOSSolo(): boolean {
+		return !!this.productService.chipOSWelcome && !!this.options.isSessionsWindow;
 	}
 
 	private _showCombinedPhonePickerSheet(): void {
@@ -3329,6 +3336,14 @@ export class ChatInputPart extends Disposable implements IHistoryNavigationWidge
 				getActionMinWidth: action => shorterChatInputActionIds.has(action.id) ? 22 : undefined,
 			},
 			actionViewItemProvider: (action, options) => {
+				// ChipOS Solo delegates every request to its bundled backend. The
+				// workbench language-model contribution is only an API shim for the
+				// chat participant, so exposing the shared selector would briefly
+				// surface Copilot setup while that extension is activating.
+				if (action.id === OpenModelPickerAction.ID && this._hideModelPickerInChipOSSolo()) {
+					return new HiddenActionViewItem(action);
+				}
+
 				// Phone-layout branch: when an agents-window phone presenter
 				// is active, replace the desktop Mode + Model pickers with a
 				// single chip that opens a unified bottom sheet. The Mode
@@ -3336,7 +3351,7 @@ export class ChatInputPart extends Disposable implements IHistoryNavigationWidge
 				// (mounted on the Model action's slot) opens both pickers
 				// from one tap. Mirrors the empty new-chat experience in
 				// `vs/sessions` (see `MobileChatInputConfigPicker`).
-				if (this.chatPhoneInputPresenter.enabled.get()) {
+				if (this.chatPhoneInputPresenter.enabled.get() && !this._hideModelPickerInChipOSSolo()) {
 					if (action.id === OpenModelPickerAction.ID && action instanceof MenuItemAction) {
 						if (!this._currentLanguageModel.get()) {
 							logChangesToStateModel(this._inputModel, `actionViewItemProvider[phone]: _currentLanguageModel is undefined at toolbar build, forcing default for ${this._currentSessionKey}`, undefined, undefined, this.logService);

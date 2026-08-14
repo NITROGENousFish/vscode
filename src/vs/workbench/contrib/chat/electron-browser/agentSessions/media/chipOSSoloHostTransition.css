@@ -1,0 +1,53 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+/* Webviews live in an overlay outside their owning Part. SOLO keeps only the
+ * ChipOS overlay viewport-fixed; the iframe's Regions provide the visible
+ * surfaces while transparent gaps expose native Workbench Parts underneath. */
+.chipos-solo-webview-host {
+	position: fixed !important;
+	inset: 0 !important;
+	box-sizing: border-box;
+	width: auto !important;
+	height: auto !important;
+	overflow: hidden !important;
+	clip-path: none !important;
+	position-anchor: auto !important;
+	z-index: 4 !important;
+	background: var(--vscode-editor-background);
+}
+
+.chipos-solo-webview-host > .webview-overlay-content {
+	position: absolute !important;
+	inset: 0 !important;
+	width: auto !important;
+	height: auto !important;
+	transform: none !important;
+	border-radius: 0 !important;
+}
+
+.chipos-solo-webview-host.chipos-solo-webview-host-transitioning {
+	clip-path: inset(
+		var(--chipos-solo-host-clip-top, 0)
+		var(--chipos-solo-host-clip-right, 0)
+		var(--chipos-solo-host-clip-bottom, 0)
+		var(--chipos-solo-host-clip-left, 0)
+	) !important;
+	background: transparent;
+}
+
+.chipos-solo-webview-host.chipos-solo-webview-host-transitioning.chipos-solo-webview-host-revealed {
+	clip-path: inset(0) !important;
+}
+
+/* Dock only after the reverse Region animation. The iframe receives its true
+ * IDE viewport before the overlay returns to CSS-anchor positioning. */
+.chipos-solo-webview-host.chipos-solo-webview-host-docked > .webview-overlay-content {
+	inset:
+		var(--chipos-solo-host-content-top, 0)
+		var(--chipos-solo-host-content-right, 0)
+		var(--chipos-solo-host-content-bottom, 0)
+		var(--chipos-solo-host-content-left, 0) !important;
+}

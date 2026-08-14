@@ -18,7 +18,7 @@ import { ContextKeyExpr } from '../../../platform/contextkey/common/contextkey.j
 import { KeybindingWeight } from '../../../platform/keybinding/common/keybindingsRegistry.js';
 import { ITelemetryService } from '../../../platform/telemetry/common/telemetry.js';
 import { IsAuxiliaryWindowContext } from '../../../workbench/common/contextkeys.js';
-import { IsPhoneLayoutContext, SessionsWelcomeVisibleContext } from '../../common/contextkeys.js';
+import { IsPhoneLayoutContext } from '../../common/contextkeys.js';
 import { logSessionsInteraction } from '../../common/sessionsTelemetry.js';
 import { Menus } from '../../browser/menus.js';
 import { ISessionsService } from '../../services/sessions/browser/sessionsService.js';
@@ -31,6 +31,7 @@ import { Disposable } from '../../../base/common/lifecycle.js';
 import { resolveRemoteAuthority } from '../../browser/openInVSCodeUtils.js';
 import { INativeHostService } from '../../../platform/native/common/native.js';
 import { IOpenedMainWindow } from '../../../platform/window/common/window.js';
+import { IProductService } from '../../../platform/product/common/productService.js';
 import { OPEN_VSCODE_WINDOW_COMMAND_ID, RETURN_TO_VSCODE_EDITOR_COMMAND_ID, SHOULD_SHOW_RETURN_TO_VSCODE_EDITOR_COMMAND_ID } from '../../common/sessionCommands.js';
 
 export class OpenSessionInVSCodeAction extends Action2 {
@@ -39,14 +40,14 @@ export class OpenSessionInVSCodeAction extends Action2 {
 	constructor() {
 		super({
 			id: OpenSessionInVSCodeAction.ID,
-			title: localize2('openInVSCode', 'Open in Editor'),
+			title: localize2('switchToIdeMode', 'Switch to IDE Mode'),
 			icon: Codicon.vscodeInsiders,
-			precondition: ContextKeyExpr.and(IsAuxiliaryWindowContext.toNegated(), SessionsWelcomeVisibleContext.toNegated()),
+			precondition: IsAuxiliaryWindowContext.toNegated(),
 			menu: [{
-				id: Menus.TitleBarCenterRight,
+				id: Menus.TitleBarLeftLayout,
 				group: 'navigation',
-				order: 7,
-				when: ContextKeyExpr.and(IsAuxiliaryWindowContext.toNegated(), SessionsWelcomeVisibleContext.toNegated(), IsPhoneLayoutContext.negate()),
+				order: -1000,
+				when: ContextKeyExpr.and(IsAuxiliaryWindowContext.toNegated(), IsPhoneLayoutContext.negate()),
 			}]
 		});
 	}
@@ -59,10 +60,17 @@ export class OpenSessionInVSCodeAction extends Action2 {
 		const sessionsProvidersService = accessor.get(ISessionsProvidersService);
 		const remoteAgentHostService = accessor.get(IRemoteAgentHostService);
 		const nativeHostService = accessor.get(INativeHostService);
+		const productService = accessor.get(IProductService);
 
 		const folderUri = this.getFolderUriToOpen(sessionsService, sessionsProvidersService, remoteAgentHostService);
 		if (!folderUri) {
 			return nativeHostService.openWindow();
+		}
+
+		// ChipOS keeps the extension webview as the IDE surface. Restoring the native
+		// chat session here would replace that view in the secondary sidebar.
+		if (productService.chipOSWelcome) {
+			return nativeHostService.openWindow([{ folderUri }], { forceNewWindow: true });
 		}
 
 		// Hand off the active session so the opened window restores it too, not just the folder.
@@ -175,7 +183,7 @@ export class OpenInVSCodeWidgetContribution extends Disposable implements IWorkb
 		@IInstantiationService instantiationService: IInstantiationService,
 	) {
 		super();
-		this._register(actionViewItemService.register(Menus.TitleBarCenterRight, OpenSessionInVSCodeAction.ID, (action, options) => {
+		this._register(actionViewItemService.register(Menus.TitleBarLeftLayout, OpenSessionInVSCodeAction.ID, (action, options) => {
 			return instantiationService.createInstance(OpenInVSCodeTitleBarWidget, action, options, OpenVSCodeWindowAction.ID);
 		}, undefined));
 	}

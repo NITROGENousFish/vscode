@@ -255,6 +255,98 @@
 	order: 2;
 }
 
+/* Primary workbench mode switch and other leading layout affordances. */
+.monaco-workbench .part.titlebar > .titlebar-container > .titlebar-left > .left-layout-toolbar-container {
+	display: none;
+	align-items: center;
+	height: 100%;
+	order: 3;
+	z-index: 2500;
+	-webkit-app-region: no-drag;
+}
+
+.monaco-workbench .part.titlebar > .titlebar-container > .titlebar-left > .left-layout-toolbar-container:not(.has-no-actions) {
+	display: flex;
+}
+
+/* Native macOS traffic lights occupy the first 70px of a custom title bar.
+ * Keep a spacing tier beyond their hit targets for the mode switch. */
+.monaco-workbench:not(.web).mac:not(.fullscreen) .part.titlebar > .titlebar-container > .titlebar-left > .left-layout-toolbar-container {
+	margin-left: calc(var(--vscode-spacing-size400) + var(--vscode-spacing-size240) + var(--vscode-spacing-size60) + var(--vscode-spacing-size160));
+}
+
+/* IDE / SOLO mode switch. The active segment communicates state; the other
+ * segment communicates the click target while the entire control remains one
+ * keyboard-focusable action. */
+.monaco-workbench .chipos-mode-switcher {
+	display: inline-flex;
+	align-items: center;
+	box-sizing: border-box;
+	height: var(--vscode-spacing-size240);
+	padding: var(--vscode-spacing-size20);
+	border: var(--vscode-strokeThickness) solid var(--vscode-commandCenter-border);
+	border-radius: var(--vscode-cornerRadius-medium);
+	background-color: var(--vscode-commandCenter-background);
+	color: var(--vscode-titleBar-activeForeground);
+	cursor: pointer;
+	font: inherit;
+	white-space: nowrap;
+	-webkit-app-region: no-drag;
+}
+
+.monaco-workbench .chipos-mode-switcher:hover {
+	background-color: var(--vscode-commandCenter-activeBackground);
+	border-color: var(--vscode-commandCenter-activeBorder);
+}
+
+.monaco-workbench .chipos-mode-switcher:focus-visible {
+	outline: var(--vscode-strokeThickness) solid var(--vscode-focusBorder);
+	outline-offset: calc(-1 * var(--vscode-strokeThickness));
+}
+
+.monaco-workbench .chipos-mode-switcher > .chipos-mode-switcher-segment {
+	display: inline-flex;
+	align-items: center;
+	gap: var(--vscode-spacing-size40);
+	height: 100%;
+	padding: 0 var(--vscode-spacing-size60);
+	border-radius: var(--vscode-cornerRadius-small);
+}
+
+.monaco-enable-motion .monaco-workbench .chipos-mode-switcher > .chipos-mode-switcher-segment,
+.monaco-workbench.monaco-enable-motion .chipos-mode-switcher > .chipos-mode-switcher-segment {
+	transition: background-color 180ms cubic-bezier(0.2, 0, 0, 1), color 180ms cubic-bezier(0.2, 0, 0, 1), transform 180ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.monaco-workbench .chipos-mode-switcher > .chipos-mode-switcher-current {
+	background-color: var(--vscode-toolbar-activeBackground);
+	color: var(--vscode-titleBar-activeForeground);
+	font-weight: var(--vscode-fontWeight-semiBold);
+}
+
+.monaco-workbench .chipos-mode-switcher > .chipos-mode-switcher-target {
+	color: var(--vscode-descriptionForeground);
+}
+
+.monaco-workbench .chipos-mode-switcher:hover > .chipos-mode-switcher-target,
+.monaco-workbench .chipos-mode-switcher:focus-visible > .chipos-mode-switcher-target {
+	color: var(--vscode-titleBar-activeForeground);
+}
+
+.monaco-workbench .chipos-mode-switcher .codicon {
+	font-size: var(--vscode-codiconFontSize-compact);
+}
+
+.monaco-workbench .chipos-mode-switcher-solo > .chipos-mode-switcher-current {
+	transform: translateX(0);
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.monaco-workbench .chipos-mode-switcher > .chipos-mode-switcher-segment {
+		transition-duration: 0ms !important;
+	}
+}
+
 .monaco-workbench.web .part.titlebar > .titlebar-container > .titlebar-left > .menubar {
 	margin-left: 4px;
 }

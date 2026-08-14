@@ -20,10 +20,12 @@ import { SessionStatus } from '../../../services/sessions/common/session.js';
 import { IActiveSession } from '../../../services/sessions/common/sessionsManagement.js';
 
 export interface INormalizedSessionModelPickerOptions extends ISessionModelPickerOptions {
+	readonly showModelPicker: boolean;
 	readonly showAutoModel: boolean;
 }
 
 const DEFAULT_MODEL_PICKER_OPTIONS: INormalizedSessionModelPickerOptions = {
+	showModelPicker: true,
 	useGroupedModelPicker: true,
 	showFeatured: true,
 	showUnavailableFeatured: false,
@@ -42,6 +44,7 @@ export function normalizeModelPickerOptions(options: ISessionModelPickerOptions 
 	return {
 		...DEFAULT_MODEL_PICKER_OPTIONS,
 		...options,
+		showModelPicker: options?.showModelPicker ?? true,
 		showAutoModel: options?.showAutoModel ?? true,
 	};
 }

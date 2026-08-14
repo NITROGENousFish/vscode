@@ -1,0 +1,202 @@
+/*---------------------------------------------------------------------------------------------
+ *  Copyright (c) Microsoft Corporation. All rights reserved.
+ *  Licensed under the MIT License. See License.txt in the project root for license information.
+ *--------------------------------------------------------------------------------------------*/
+
+.chipos-artifacts-view {
+	box-sizing: border-box;
+	overflow: auto;
+	user-select: none;
+}
+
+.chipos-artifacts-content {
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	gap: var(--vscode-spacing-size200, 20px);
+	width: 100%;
+	min-width: 0;
+	padding: var(--vscode-spacing-size160, 16px);
+}
+
+.chipos-artifacts-intro,
+.chipos-artifacts-empty,
+.chipos-artifacts-remainder {
+	color: var(--vscode-descriptionForeground);
+	font-size: var(--vscode-agents-fontSize-body2, 12px);
+	line-height: var(--vscode-spacing-size200, 20px);
+}
+
+.chipos-artifacts-section {
+	display: flex;
+	flex-direction: column;
+	gap: var(--vscode-spacing-size80, 8px);
+	min-width: 0;
+}
+
+.chipos-artifacts-section-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--vscode-spacing-size80, 8px);
+}
+
+.chipos-artifacts-section-title {
+	padding: 0;
+	margin: 0;
+	color: var(--vscode-foreground);
+	font-size: var(--vscode-agents-fontSize-body1, 13px);
+	font-weight: var(--vscode-agents-fontWeight-semiBold, 600);
+	line-height: var(--vscode-spacing-size200, 20px);
+}
+
+.chipos-artifacts-count {
+	box-sizing: border-box;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	min-width: var(--vscode-spacing-size200, 20px);
+	height: var(--vscode-spacing-size200, 20px);
+	padding: 0 var(--vscode-spacing-size60, 6px);
+	border-radius: var(--vscode-cornerRadius-large);
+	background: var(--vscode-badge-background);
+	color: var(--vscode-badge-foreground);
+	font-size: var(--vscode-agents-fontSize-label2, 11px);
+}
+
+.chipos-artifacts-empty.hidden,
+.chipos-artifacts-link.hidden {
+	display: none;
+}
+
+.chipos-artifacts-view .chat-artifacts-widget {
+	min-width: 0;
+	border: 1px solid var(--vscode-widget-border, transparent);
+	border-radius: var(--vscode-cornerRadius-medium);
+	background: var(--vscode-editorWidget-background);
+}
+
+.chipos-artifacts-link {
+	appearance: none;
+	padding: var(--vscode-spacing-size20, 2px) var(--vscode-spacing-size40, 4px);
+	border: 0;
+	border-radius: var(--vscode-cornerRadius-small);
+	background: transparent;
+	color: var(--vscode-textLink-foreground);
+	font: inherit;
+	font-size: var(--vscode-agents-fontSize-body2, 12px);
+	cursor: pointer;
+}
+
+.chipos-artifacts-link:hover {
+	background: var(--vscode-toolbar-hoverBackground);
+	color: var(--vscode-textLink-activeForeground);
+}
+
+.chipos-artifacts-changes {
+	display: flex;
+	flex-direction: column;
+	gap: var(--vscode-spacing-size20, 2px);
+	min-width: 0;
+}
+
+.chipos-artifacts-change {
+	appearance: none;
+	box-sizing: border-box;
+	display: flex;
+	align-items: center;
+	gap: var(--vscode-spacing-size80, 8px);
+	width: 100%;
+	height: var(--vscode-spacing-size320, 32px);
+	padding: 0 var(--vscode-spacing-size80, 8px);
+	border: 0;
+	border-radius: var(--vscode-cornerRadius-small);
+	background: transparent;
+	color: var(--vscode-foreground);
+	font: inherit;
+	cursor: pointer;
+}
+
+.chipos-artifacts-change:hover {
+	background: var(--vscode-list-hoverBackground);
+}
+
+.chipos-artifacts-change-icon.codicon,
+.chipos-artifacts-tool-icon.codicon {
+	flex: 0 0 auto;
+	color: var(--vscode-descriptionForeground);
+	font-size: var(--vscode-codiconFontSize, 16px);
+}
+
+.chipos-artifacts-change-label {
+	min-width: 0;
+	flex: 1;
+	overflow: hidden;
+	text-align: left;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.chipos-artifacts-change-stats {
+	display: flex;
+	align-items: center;
+	gap: var(--vscode-spacing-size60, 6px);
+	font-size: var(--vscode-agents-fontSize-label2, 11px);
+}
+
+.chipos-artifacts-change-additions {
+	color: var(--vscode-gitDecoration-addedResourceForeground);
+}
+
+.chipos-artifacts-change-deletions {
+	color: var(--vscode-gitDecoration-deletedResourceForeground);
+}
+
+.chipos-artifacts-tools {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	gap: var(--vscode-spacing-size60, 6px);
+}
+
+.chipos-artifacts-tool {
+	appearance: none;
+	box-sizing: border-box;
+	display: flex;
+	align-items: center;
+	gap: var(--vscode-spacing-size80, 8px);
+	min-width: 0;
+	height: var(--vscode-spacing-size360, 36px);
+	padding: 0 var(--vscode-spacing-size100, 10px);
+	border: 1px solid var(--vscode-widget-border, transparent);
+	border-radius: var(--vscode-cornerRadius-medium);
+	background: var(--vscode-editorWidget-background);
+	color: var(--vscode-foreground);
+	font: inherit;
+	cursor: pointer;
+}
+
+.chipos-artifacts-tool:hover {
+	border-color: var(--vscode-focusBorder);
+	background: var(--vscode-list-hoverBackground);
+}
+
+.chipos-artifacts-tool-label {
+	min-width: 0;
+	overflow: hidden;
+	font-size: var(--vscode-agents-fontSize-body2, 12px);
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.chipos-artifacts-link:focus-visible,
+.chipos-artifacts-change:focus-visible,
+.chipos-artifacts-tool:focus-visible {
+	outline: 1px solid var(--vscode-focusBorder);
+	outline-offset: 1px;
+}
+
+@media (max-width: 420px) {
+	.chipos-artifacts-tools {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}

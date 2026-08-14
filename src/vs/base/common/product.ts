@@ -96,6 +96,27 @@ export interface IDictationRuntimeProductConfig {
 	readonly urlTemplate: string;
 }
 
+/**
+ * Trusted product-level customization for the Chip OS landing experience.
+ *
+ * A product build can use `startupAction` as the explicit entry point for an
+ * environment prerequisite (for example, opening an SSH connection flow). The
+ * action is deliberately user initiated on the welcome page; products that
+ * need to enforce the prerequisite can use `requiredRemoteAuthority` from
+ * their startup orchestration without putting deployment policy in the view.
+ */
+export interface IChipOSWelcomeConfiguration {
+	readonly title?: string;
+	readonly description?: string;
+	readonly startupAction?: {
+		readonly label: string;
+		readonly description?: string;
+		readonly command: string;
+		readonly arguments?: readonly unknown[];
+	};
+	readonly requiredRemoteAuthority?: string;
+}
+
 export interface IProductConfiguration {
 	readonly version: string;
 	readonly date?: string;
@@ -198,6 +219,7 @@ export interface IProductConfiguration {
 	readonly enabledTelemetryLevels?: { error: boolean; usage: boolean };
 	readonly enableTelemetry?: boolean;
 	readonly openToWelcomeMainPage?: boolean;
+	readonly chipOSWelcome?: IChipOSWelcomeConfiguration;
 	readonly aiConfig?: {
 		readonly ariaKey: string;
 	};

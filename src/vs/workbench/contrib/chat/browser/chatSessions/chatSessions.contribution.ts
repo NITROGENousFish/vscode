@@ -216,6 +216,11 @@ const extensionPoint = ExtensionsRegistry.registerExtensionPoint<IChatSessionsEx
 					type: 'boolean',
 					default: false
 				},
+				isDefault: {
+					description: localize('chatSessionsExtPoint.isDefault', 'Whether this delegated session participant is the default chat agent while the session type is available.'),
+					type: 'boolean',
+					default: false
+				},
 				customAgentTarget: {
 					description: localize('chatSessionsExtPoint.customAgentTarget', 'When set, the chat session will show a filtered mode picker that prefers custom agents whose target property matches this value. Custom agents without a target property are still shown in all session types. This enables the use of standard agent/mode with contributed sessions.'),
 					type: 'string'
@@ -835,7 +840,7 @@ export class ChatSessionsService extends Disposable implements IChatSessionsServ
 			name: contribution.name,
 			fullName: contribution.displayName,
 			description: contribution.description,
-			isDefault: false,
+			isDefault: !!contribution.isDefault,
 			isCore: false,
 			isDynamic: true,
 			slashCommands: contribution.commands ?? [],

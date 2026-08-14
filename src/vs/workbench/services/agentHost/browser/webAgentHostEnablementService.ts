@@ -8,6 +8,7 @@ import { IAgentHostEnablementService } from '../../../../platform/agentHost/comm
 import { IConfigurationService } from '../../../../platform/configuration/common/configuration.js';
 import { IContextKeyService } from '../../../../platform/contextkey/common/contextkey.js';
 import { InstantiationType, registerSingleton } from '../../../../platform/instantiation/common/extensions.js';
+import { IProductService } from '../../../../platform/product/common/productService.js';
 import { IWorkbenchEnvironmentService } from '../../environment/common/environmentService.js';
 
 export class WebAgentHostEnablementService extends AgentHostEnablementService {
@@ -15,8 +16,9 @@ export class WebAgentHostEnablementService extends AgentHostEnablementService {
 		@IConfigurationService configurationService: IConfigurationService,
 		@IContextKeyService contextKeyService: IContextKeyService,
 		@IWorkbenchEnvironmentService environmentService: IWorkbenchEnvironmentService,
+		@IProductService productService: IProductService,
 	) {
-		super(!!environmentService.remoteAuthority, configurationService, contextKeyService);
+		super(!!environmentService.remoteAuthority && !productService.chipOSWelcome, configurationService, contextKeyService);
 	}
 }
 
