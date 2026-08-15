@@ -265,50 +265,14 @@
           "group": "chipos@1",
           "when": "editorTextFocus && !isSessionsWindow"
         }
-      ],
-      "view/title": [
-        {
-          "command": "chipos.newSession",
-          "when": "view == chipos.chatView && !isSessionsWindow && !chiposInlineSoloMode",
-          "group": "navigation@1"
-        },
-        {
-          "command": "chipos.openSettings",
-          "when": "view == chipos.chatView && !isSessionsWindow && !chiposInlineSoloMode",
-          "group": "navigation@3"
-        },
-        {
-          "command": "chipos.sessionHistory",
-          "when": "view == chipos.chatView && !isSessionsWindow && !chiposInlineSoloMode",
-          "group": "navigation@2"
-        },
-        {
-          "command": "chipos.openMcpSettings",
-          "when": "view == chipos.chatView && !isSessionsWindow && !chiposInlineSoloMode",
-          "group": "navigation@4"
-        },
-        {
-          "command": "chipos.clearHistory",
-          "when": "view == chipos.chatView && !isSessionsWindow && !chiposInlineSoloMode",
-          "group": "1_actions@1"
-        },
-        {
-          "command": "chipos.closeAllSessions",
-          "when": "view == chipos.chatView && !isSessionsWindow && !chiposInlineSoloMode",
-          "group": "1_actions@2"
-        },
-        {
-          "command": "chipos.disconnect",
-          "when": "view == chipos.chatView && !isSessionsWindow && !chiposInlineSoloMode",
-          "group": "2_connection@1"
-        }
       ]
     }
   },
   "scripts": {
     "compile": "node scripts/build.mjs",
+    "test:solo-layout": "node --test frontendview/solo_view/layoutGeometry.test.mjs",
     "typecheck": "tsc --project tsconfig.json --noEmit",
-    "check": "npm run typecheck && npm run compile && node scripts/check-architecture.mjs",
+    "check": "npm run typecheck && npm run test:solo-layout && npm run compile && node scripts/check-architecture.mjs",
     "vscode:prepublish": "npm run check"
   },
   "dependencies": {

@@ -7,15 +7,18 @@ body.chipos-history-page:not(.chipos-solo) {
 body.chipos-history-page:not(.chipos-solo) #soloConversationMain,
 body.chipos-history-page:not(.chipos-solo) .solo-side-sash,
 body.chipos-history-page:not(.chipos-solo) .solo-side-restore,
-body.chipos-history-page:not(.chipos-solo) .solo-artifact-region,
-body.chipos-history-page:not(.chipos-solo) .solo-conversation-title-bar {
+body.chipos-history-page:not(.chipos-solo) .solo-artifact-region {
   display: none !important;
+}
+body.chipos-history-page:not(.chipos-solo) .solo-conversation-title-bar {
+	order: -1;
 }
 body.chipos-history-page:not(.chipos-solo) .solo-history-region {
   display: flex;
+	flex: 1 1 auto;
   flex-direction: column;
   width: 100%;
-  height: 100%;
+	height: auto;
   min-height: 0;
   overflow: hidden;
   background: var(--vscode-sideBar-background, var(--vscode-editor-background));

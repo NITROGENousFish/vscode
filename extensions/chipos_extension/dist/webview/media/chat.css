@@ -1993,15 +1993,18 @@ body.chipos-history-page:not(.chipos-solo) {
 body.chipos-history-page:not(.chipos-solo) #soloConversationMain,
 body.chipos-history-page:not(.chipos-solo) .solo-side-sash,
 body.chipos-history-page:not(.chipos-solo) .solo-side-restore,
-body.chipos-history-page:not(.chipos-solo) .solo-artifact-region,
-body.chipos-history-page:not(.chipos-solo) .solo-conversation-title-bar {
+body.chipos-history-page:not(.chipos-solo) .solo-artifact-region {
   display: none !important;
+}
+body.chipos-history-page:not(.chipos-solo) .solo-conversation-title-bar {
+	order: -1;
 }
 body.chipos-history-page:not(.chipos-solo) .solo-history-region {
   display: flex;
+	flex: 1 1 auto;
   flex-direction: column;
   width: 100%;
-  height: 100%;
+	height: auto;
   min-height: 0;
   overflow: hidden;
   background: var(--vscode-sideBar-background, var(--vscode-editor-background));
@@ -2055,12 +2058,18 @@ body.chipos-history-page:not(.chipos-solo) #soloHistoryCollapse { display: none;
  * The regions never unmount. IDE mode only changes their presentation so the
  * conversation DOM, input state and WebSocket-backed session state survive.
  */
-.solo-surface,
-.solo-conversation-region {
-  display: contents;
+.solo-surface {
+	display: flex;
+	flex-direction: column;
+	width: 100%;
+	height: 100%;
+	min-height: 0;
 }
 
-.solo-title-bar,
+.solo-conversation-region {
+	display: contents;
+}
+
 .solo-history-region,
 .solo-artifact-region,
 .solo-region-sash,
@@ -2068,15 +2077,11 @@ body.chipos-history-page:not(.chipos-solo) #soloHistoryCollapse { display: none;
   display: none;
 }
 
-body.chipos-solo {
-  min-width: 760px;
-}
-
 body.chipos-solo .solo-surface {
   display: grid;
   grid-template-columns: var(--solo-history-width) var(--solo-history-sash-width) var(--solo-conversation-width) var(--solo-artifact-sash-width) var(--solo-artifact-width);
   grid-template-rows: minmax(0, 1fr);
-  width: var(--solo-viewport-width, 100%);
+  width: 100%;
   height: 100%;
   min-height: 0;
   overflow: hidden;
@@ -2098,6 +2103,7 @@ body.chipos-solo .solo-history-region {
 }
 
 body.chipos-solo .solo-conversation-region {
+	display: flex;
   grid-column: 3;
   background: var(--vscode-editor-background);
 }
@@ -2114,8 +2120,14 @@ body.chipos-solo .solo-region-main {
 }
 
 body.chipos-solo .solo-conversation-main {
+	flex: 1 1 auto;
   height: auto;
-  min-width: 360px;
+  min-width: 0;
+}
+
+body:not(.chipos-solo) .solo-conversation-main {
+	flex: 1 1 auto;
+	height: auto;
 }
 
 body.chipos-solo .assistant-messages {
@@ -2133,14 +2145,15 @@ body.chipos-solo .input-card {
 	position: relative;
 	z-index: 3;
 	box-sizing: border-box;
-	flex: 0 0 35px;
+	flex: 0 0 var(--solo-title-bar-height, 35px);
 	width: 100%;
-	height: 35px;
+	height: var(--solo-title-bar-height, 35px);
 	min-width: 0;
 	border-bottom: var(--vscode-strokeThickness, 1px) solid var(--vscode-panel-border);
 	background: var(--vscode-sideBar-background, var(--vscode-editor-background));
 }
 
+.solo-conversation-title-bar,
 body.chipos-solo .solo-title-bar {
 	display: flex;
 }
@@ -2159,20 +2172,20 @@ body.chipos-solo .solo-title-bar {
 	flex-direction: row;
 }
 
-.solo-conversation-identity {
+.solo-conversation-leading {
   display: flex;
-  align-items: baseline;
+	align-items: center;
+	flex: 0 0 auto;
   min-width: 0;
-  gap: 6px;
+	gap: 6px;
 }
 
-.solo-conversation-identity strong,
+.solo-conversation-leading strong,
 .solo-region-heading strong {
   font-size: 14px;
   font-weight: var(--vscode-fontWeight-semiBold, 600);
 }
 
-.solo-conversation-identity span,
 .solo-region-heading span,
 .solo-history-empty,
 .solo-artifact-output-empty,
@@ -2182,8 +2195,44 @@ body.chipos-solo .solo-title-bar {
   line-height: 1.5;
 }
 
-.solo-bar-action.solo-conversation-exit-to-ide {
+.solo-conversation-leading-divider {
+	display: none;
+	width: var(--vscode-strokeThickness, 1px);
+	height: 18px;
+	margin-left: 4px;
+	background: var(--vscode-panel-border);
+}
+
+.solo-conversation-history-back {
+	display: none !important;
+}
+
+body.chipos-history-page:not(.chipos-solo) .solo-conversation-history-back {
+	display: inline-flex !important;
+}
+
+.solo-conversation-title-actions {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	min-width: 0;
+	overflow: hidden;
+	gap: 4px;
+}
+
+.solo-conversation-title-action svg {
+	width: 16px;
+	height: 16px;
+}
+
+.solo-bar-action.solo-surface-mode-switcher {
+	display: none;
+	position: fixed;
+	top: calc((var(--solo-title-bar-height, 35px) - 24px) / 2);
+	left: var(--solo-mode-switcher-left, 92px);
+	z-index: 30;
   width: auto;
+	min-width: var(--solo-mode-switcher-width, 104px);
   height: 24px;
   padding: 2px;
   gap: 0;
@@ -2193,9 +2242,25 @@ body.chipos-solo .solo-title-bar {
   white-space: nowrap;
 }
 
-.solo-bar-action.solo-conversation-exit-to-ide:hover {
+.solo-bar-action.solo-surface-mode-switcher:hover {
   background: var(--vscode-commandCenter-activeBackground, var(--vscode-toolbar-hoverBackground));
   border-color: var(--vscode-commandCenter-activeBorder, var(--vscode-focusBorder));
+}
+
+body.chipos-solo .solo-surface-mode-switcher {
+	display: inline-flex;
+}
+
+body.chipos-solo:not(.solo-history-collapsed) .solo-history-title-bar {
+	padding-left: calc(var(--solo-mode-switcher-left, 92px) + var(--solo-mode-switcher-width, 104px) + 12px);
+}
+
+body.chipos-solo.solo-history-collapsed .solo-conversation-title-bar {
+	padding-left: calc(var(--solo-mode-switcher-left, 92px) + var(--solo-mode-switcher-width, 104px) + 12px);
+}
+
+body.chipos-solo.solo-history-collapsed .solo-conversation-leading-divider {
+	display: block;
 }
 
 .solo-mode-switcher-segment {
@@ -2225,6 +2290,12 @@ body.chipos-solo .solo-title-bar {
   flex-direction: column;
   min-width: 0;
   gap: 2px;
+}
+
+.solo-region-heading strong {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .solo-history-bar-actions,
@@ -2285,6 +2356,16 @@ body.chipos-solo .solo-region-sash.dragging {
   outline: none;
 }
 
+body.chipos-solo.solo-layout-settling .solo-surface {
+  transition: grid-template-columns 120ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+body.chipos-solo.solo-cascade-dragging .solo-history-region {
+  opacity: var(--solo-history-cascade-opacity, 1);
+  transform: translateX(var(--solo-history-cascade-offset, 0));
+  will-change: opacity, transform;
+}
+
 body.chipos-solo.solo-history-collapsed {
   --solo-history-width: 0px;
   --solo-history-sash-width: 0px;
@@ -2340,8 +2421,8 @@ body.chipos-solo.solo-artifact-collapsed .solo-artifact-sash {
   border-radius: var(--vscode-cornerRadius-medium, 6px) 0 0 var(--vscode-cornerRadius-medium, 6px);
 }
 
-body.chipos-solo.solo-history-collapsed .solo-history-restore,
-body.chipos-solo.solo-artifact-collapsed .solo-artifact-restore {
+body.chipos-solo.solo-history-collapsed:not(.solo-history-auto-collapsed):not(.solo-cascade-dragging) .solo-history-restore,
+body.chipos-solo.solo-artifact-collapsed:not(.solo-artifact-auto-collapsed) .solo-artifact-restore {
   display: inline-flex;
   animation: solo-restore-in 160ms ease-out both;
 }
@@ -2620,12 +2701,9 @@ body.solo-artifact-has-tool .solo-artifact-tool-chooser { display: none; }
 .solo-artifact-output-item:hover { background: var(--vscode-list-hoverBackground); }
 .solo-artifact-output-item:focus-visible { outline: var(--vscode-strokeThickness, 1px) solid var(--vscode-focusBorder); outline-offset: -1px; }
 
-@media (max-width: 880px) {
-  body.chipos-solo .solo-conversation-main { min-width: 760px; }
-}
-
 @media (prefers-reduced-motion: reduce) {
   body.chipos-solo * { scroll-behavior: auto !important; }
+  body.chipos-solo.solo-layout-settling .solo-surface { transition: none; }
 }
 
 /* During a mode transition, opaque Regions provide the moving surfaces while

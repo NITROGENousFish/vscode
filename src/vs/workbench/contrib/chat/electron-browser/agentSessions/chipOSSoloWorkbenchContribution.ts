@@ -25,6 +25,9 @@ import { ILifecycleService } from '../../../../services/lifecycle/common/lifecyc
 import { CHIPOS_SOLO_TRANSITION_DURATION, ChipOSSoloHostTransition, IChipOSSoloHostBounds, IChipOSSoloNativePart } from './chipOSSoloHostTransition.js';
 
 const CHIPOS_TOGGLE_INLINE_SOLO_COMMAND_ID = 'workbench.action.chipos.toggleInlineSolo';
+const CHIPOS_GET_TITLE_BAR_LAYOUT_COMMAND_ID = 'workbench.action.chipos.getTitleBarLayout';
+const CHIPOS_CLASSIC_PART_TITLE_HEIGHT = 35;
+const CHIPOS_MODERN_PART_TITLE_HEIGHT = 32;
 // Give the extension-host relay enough lead time to arm the Webview animation
 // so its first frame lands with the native Workbench Parts.
 const CHIPOS_SOLO_TRANSITION_START_DELAY = 48;
@@ -71,6 +74,12 @@ interface IChipOSSoloLayoutSnapshot {
 
 interface IChipOSSoloTransitionOptions {
 	readonly soloLayout?: IChipOSSoloLayoutSnapshot;
+}
+
+interface IChipOSTitleBarLayout {
+	readonly modeSwitcherLeft: number;
+	readonly modeSwitcherWidth: number;
+	readonly titleBarHeight: number;
 }
 
 interface IChipOSSoloArtifactLayoutSnapshot {
@@ -143,6 +152,7 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 
 		if (productService.chipOSWelcome) {
 			this._register(CommandsRegistry.registerCommand(CHIPOS_TOGGLE_INLINE_SOLO_COMMAND_ID, async (_accessor, options?: IChipOSSoloTransitionOptions) => this.toggleInlineSoloMode(options)));
+			this._register(CommandsRegistry.registerCommand(CHIPOS_GET_TITLE_BAR_LAYOUT_COMMAND_ID, _accessor => this.getTitleBarLayout()));
 			this._register(CommandsRegistry.registerCommand(CHIPOS_SOLO_ARTIFACT_TOOL_COMMAND_ID, async (_accessor, options?: IChipOSSoloArtifactToolCommandArgs) => this.runSoloArtifactTool(options)));
 			this._register(CommandsRegistry.registerCommand(CHIPOS_SOLO_ARTIFACT_LAYOUT_COMMAND_ID, (_accessor, options?: IChipOSSoloArtifactLayoutArgs) => this.updateSoloArtifactLayout(options)));
 			this._register(CommandsRegistry.registerCommand(CHIPOS_SOLO_ARTIFACT_TOOL_MENU_COMMAND_ID, (_accessor, options?: IChipOSSoloArtifactToolMenuArgs) => this.showSoloArtifactToolMenu(options)));
@@ -162,6 +172,18 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 			void this.ensureIdeSideBarOrder();
 			void this.ensureIdeStatusBarVisible();
 		}
+	}
+
+	private getTitleBarLayout(): IChipOSTitleBarLayout {
+		const switcher = mainWindow.document.querySelector<HTMLElement>('.part.titlebar .chipos-mode-switcher');
+		const switcherBounds = switcher?.getBoundingClientRect();
+		return {
+			modeSwitcherLeft: Math.round(switcherBounds?.left ?? 12),
+			modeSwitcherWidth: Math.round(switcherBounds?.width ?? 104),
+			titleBarHeight: this.layoutService.isFloatingPanelsEnabled()
+				? CHIPOS_MODERN_PART_TITLE_HEIGHT
+				: CHIPOS_CLASSIC_PART_TITLE_HEIGHT,
+		};
 	}
 
 	private isSoloLayoutActive(root: HTMLElement): boolean {
@@ -781,7 +803,7 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 			startTime,
 			transitionId,
 			viewportHeight: Math.max(1, mainWindow.innerHeight),
-			viewportWidth: Math.max(760, mainWindow.innerWidth),
+			viewportWidth: Math.max(1, mainWindow.innerWidth),
 		});
 
 		try {
@@ -920,7 +942,7 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 					mode: this.inlineSoloMode.get() ? 'solo' : 'ide',
 					phase: 'commit',
 					transitionId,
-					viewportWidth: Math.max(760, mainWindow.innerWidth),
+					viewportWidth: Math.max(1, mainWindow.innerWidth),
 				});
 			}
 			if (hostHandle) {

@@ -16,7 +16,6 @@
     <header id="soloHistoryTitleBar" class="solo-title-bar solo-history-title-bar">
       <div class="solo-region-heading">
         <strong>History</strong>
-        <span>历史会话</span>
       </div>
       <div class="solo-history-bar-actions">
         <button id="soloHistoryBack" class="solo-bar-action solo-history-back" type="button" title="返回对话" aria-label="返回对话">
@@ -37,19 +36,23 @@
   <button id="soloHistoryRestore" class="solo-region-restore solo-history-restore" type="button" title="展开 History (⌃⌘T)" aria-label="展开 History" aria-controls="soloHistoryRegion" aria-expanded="false">
     <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5.7 3.7L10 8l-4.3 4.3 1.4 1.4L12.8 8 7.1 2.3 5.7 3.7z"/></svg>
   </button>
+    <button id="soloConversationExitToIde" class="solo-bar-action solo-surface-mode-switcher" type="button" role="switch" aria-checked="true" title="SOLO 模式，切换到 IDE 模式" aria-label="SOLO 模式，切换到 IDE 模式">
+      <span class="solo-mode-switcher-segment">IDE</span>
+      <span class="solo-mode-switcher-segment solo-mode-switcher-segment-current" aria-current="true">
+        <svg class="solo-mode-switcher-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5 1.5h6v2h1.5A1.5 1.5 0 0 1 14 5v6a1.5 1.5 0 0 1-1.5 1.5H11v2H5v-2H3.5A1.5 1.5 0 0 1 2 11V5a1.5 1.5 0 0 1 1.5-1.5H5v-2Zm-1.5 3A.5.5 0 0 0 3 5v6a.5.5 0 0 0 .5.5h9a.5.5 0 0 0 .5-.5V5a.5.5 0 0 0-.5-.5h-9ZM5 7h2v2H5V7Zm4 0h2v2H9V7Z"/></svg>
+        <span>SOLO</span>
+      </span>
+    </button>
     <section id="soloConversationRegion" class="solo-region solo-conversation-region" aria-label="Conversation region">
       <header id="soloConversationTitleBar" class="solo-title-bar solo-conversation-title-bar">
-        <div class="solo-conversation-identity">
+        <div class="solo-conversation-leading">
+          <button id="soloConversationHistoryBack" class="solo-bar-action solo-conversation-history-back" type="button" title="返回对话" aria-label="返回对话">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7.1 2.3L1.4 8l5.7 5.7 1.4-1.4L5.2 9H14V7H5.2l3.3-3.3-1.4-1.4z"/></svg>
+          </button>
           <strong>ChipOS</strong>
-          <span>Solo</span>
+          <span class="solo-conversation-leading-divider" aria-hidden="true"></span>
         </div>
-        <button id="soloConversationExitToIde" class="solo-bar-action solo-conversation-exit-to-ide" type="button" role="switch" aria-checked="true" title="SOLO 模式，切换到 IDE 模式" aria-label="SOLO 模式，切换到 IDE 模式">
-          <span class="solo-mode-switcher-segment">IDE</span>
-          <span class="solo-mode-switcher-segment solo-mode-switcher-segment-current" aria-current="true">
-            <svg class="solo-mode-switcher-icon" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5 1.5h6v2h1.5A1.5 1.5 0 0 1 14 5v6a1.5 1.5 0 0 1-1.5 1.5H11v2H5v-2H3.5A1.5 1.5 0 0 1 2 11V5a1.5 1.5 0 0 1 1.5-1.5H5v-2Zm-1.5 3A.5.5 0 0 0 3 5v6a.5.5 0 0 0 .5.5h9a.5.5 0 0 0 .5-.5V5a.5.5 0 0 0-.5-.5h-9ZM5 7h2v2H5V7Zm4 0h2v2H9V7Z"/></svg>
-            <span>SOLO</span>
-          </span>
-        </button>
+        <div id="soloConversationTitleActions" class="solo-conversation-title-actions" role="toolbar" aria-label="ChipOS 操作"></div>
       </header>
       <div id="soloConversationMain" class="solo-region-main solo-conversation-main">
 

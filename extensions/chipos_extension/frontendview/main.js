@@ -20,6 +20,7 @@ import * as skillCreate from './shared/main_panel/modules/skillCreate.js';
 import * as skillDelete from './shared/main_panel/modules/skillDelete.js';
 import * as specCard from './shared/main_panel/modules/specCard.js';
 import * as toolTrace from './shared/main_panel/modules/toolTrace.js';
+import { createSharedTitleBar } from './shared/title_bar/index.js';
 
 import { createArtifactRegion } from './solo_view/artifact_region/index.js';
 import { createHistoryRegion } from './solo_view/history_region/index.js';
@@ -39,6 +40,7 @@ const deps = { bus, host, store, vscode };
 const layout = createSoloLayoutState();
 const artifactRegion = createArtifactRegion({ bus, host, layout });
 const historyRegion = createHistoryRegion({ bus, host, layout });
+const sharedTitleBar = createSharedTitleBar({ bus, host, layout });
 
 const SESSION_EVENTS = new Set([
 	'taskStarted', 'taskStopped', 'taskComplete',
@@ -88,8 +90,11 @@ skillCreate.init(deps);
 skillDelete.init(deps);
 contextHud.init(deps);
 
+sharedTitleBar.initialize();
 artifactRegion.initialize();
-layout.configure({ onHistoryShown: () => host.send('requestSoloHistory') });
+layout.configure({
+	onHistoryShown: () => host.send('requestSoloHistory'),
+});
 layout.initialize();
 historyRegion.initialize();
 initializeSoloSurfaceController({ artifactRegion, bus, historyRegion, host, layout });

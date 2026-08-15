@@ -7015,6 +7015,87 @@ ${content}</tr>
     scrollBottom();
   }
 
+  // frontendview/shared/title_bar/index.js
+  var ICONS = Object.freeze({
+    newSession: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7 2h2v5h5v2H9v5H7V9H2V7h5V2z"/></svg>',
+    history: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M8 2a6 6 0 1 1-5.2 3H1l2.5-2.5L6 5H3.9A4.5 4.5 0 1 0 8 3.5V2Zm-.75 3h1.5v3.1l2.1 1.25-.75 1.3-2.85-1.7V5Z"/></svg>',
+    settings: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M9 1v1.1c.6.2 1.1.5 1.6.9l1-.6 1.4 2.4-1 .6c.1.3.1.7.1 1s0 .7-.1 1l1 .6-1.4 2.4-1-.6c-.5.4-1 .7-1.6.9V14H7v-1.1c-.6-.2-1.1-.5-1.6-.9l-1 .6L3 10.2l1-.6a4.9 4.9 0 0 1 0-2l-1-.6 1.4-2.4 1 .6c.5-.4 1-.7 1.6-.9V1h2ZM8 6a2 2 0 1 0 0 4 2 2 0 0 0 0-4Z"/></svg>',
+    mcp: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M6 1h1.5v4H9V1h1.5v4H12v1.5h-1v1A3.5 3.5 0 0 1 8.75 10.8V15h-1.5v-4.2A3.5 3.5 0 0 1 5 7.5v-1H4V5h2V1Zm.5 5.5v1a2 2 0 0 0 4 0v-1h-4Z"/></svg>',
+    clear: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M3 2h10v1.5H3V2Zm1 3h8l-.7 9H4.7L4 5Zm2 1.5.4 6h3.2l.4-6H6Z"/></svg>',
+    closeAll: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="m4.7 3.6 3.3 3.3 3.3-3.3 1.1 1.1L9.1 8l3.3 3.3-1.1 1.1L8 9.1l-3.3 3.3-1.1-1.1L6.9 8 3.6 4.7l1.1-1.1Z"/></svg>',
+    disconnect: '<svg viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7.25 1h1.5v7h-1.5V1ZM4.4 3.1l.9 1.2a4.5 4.5 0 1 0 5.4 0l.9-1.2a6 6 0 1 1-7.2 0Z"/></svg>'
+  });
+  var TITLE_BAR_ACTIONS = Object.freeze([
+    { command: "chipos.newSession", icon: ICONS.newSession, label: "\u65B0\u5EFA\u4F1A\u8BDD" },
+    { command: "chipos.sessionHistory", icon: ICONS.history, label: "\u4F1A\u8BDD\u5386\u53F2", showInSolo: false },
+    { command: "chipos.openSettings", icon: ICONS.settings, label: "\u8BBE\u7F6E" },
+    { command: "chipos.openMcpSettings", icon: ICONS.mcp, label: "MCP Servers" },
+    { command: "chipos.clearHistory", icon: ICONS.clear, label: "\u6E05\u7406\u5F53\u524D\u5BF9\u8BDD" },
+    { command: "chipos.closeAllSessions", icon: ICONS.closeAll, label: "\u5173\u95ED\u6240\u6709\u4F1A\u8BDD" },
+    { command: "chipos.disconnect", icon: ICONS.disconnect, label: "\u65AD\u5F00\u8FDE\u63A5" }
+  ]);
+  function createSharedTitleBar({ bus: bus2, host: host2, layout: layout2 }) {
+    let layoutRequestFrame = 0;
+    function renderActions() {
+      const container = document.getElementById("soloConversationTitleActions");
+      if (!container) {
+        return;
+      }
+      const solo = layout2.state.surfaceMode === "solo";
+      container.replaceChildren(...TITLE_BAR_ACTIONS.filter((action) => !solo || action.showInSolo !== false).map((action) => {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "solo-bar-action solo-conversation-title-action";
+        button.dataset.command = action.command;
+        button.title = action.label;
+        button.setAttribute("aria-label", action.label);
+        button.innerHTML = action.icon;
+        button.addEventListener("click", () => host2.send("executeTitleBarCommand", { command: action.command }));
+        return button;
+      }));
+    }
+    function applyTitleBarLayout(message) {
+      const data = message?.data ?? message ?? {};
+      const titleBarHeight = Number(data.titleBarHeight);
+      const modeSwitcherLeft = Number(data.modeSwitcherLeft);
+      const modeSwitcherWidth = Number(data.modeSwitcherWidth);
+      if (Number.isFinite(titleBarHeight) && titleBarHeight >= 24 && titleBarHeight <= 64) {
+        document.body.style.setProperty("--solo-title-bar-height", `${titleBarHeight}px`);
+      }
+      if (Number.isFinite(modeSwitcherLeft) && modeSwitcherLeft >= 0) {
+        document.body.style.setProperty("--solo-mode-switcher-left", `${modeSwitcherLeft}px`);
+      }
+      if (Number.isFinite(modeSwitcherWidth) && modeSwitcherWidth > 0) {
+        document.body.style.setProperty("--solo-mode-switcher-width", `${modeSwitcherWidth}px`);
+      }
+    }
+    function requestTitleBarLayout() {
+      if (layoutRequestFrame) {
+        cancelAnimationFrame(layoutRequestFrame);
+      }
+      layoutRequestFrame = requestAnimationFrame(() => {
+        layoutRequestFrame = 0;
+        host2.send("requestTitleBarLayout");
+      });
+    }
+    function initialize() {
+      document.getElementById("soloConversationHistoryBack")?.addEventListener("click", () => {
+        document.getElementById("soloHistoryBack")?.click();
+      });
+      bus2.on("titleBarLayout", applyTitleBarLayout);
+      for (const eventName of ["surfaceModePrepare", "surfaceModeCommit"]) {
+        bus2.on(eventName, () => {
+          requestAnimationFrame(renderActions);
+          requestTitleBarLayout();
+        });
+      }
+      window.addEventListener("resize", requestTitleBarLayout);
+      renderActions();
+      requestTitleBarLayout();
+    }
+    return { initialize, renderActions, requestTitleBarLayout };
+  }
+
   // frontendview/solo_view/artifact_region/index.js
   var TOOL_DEFINITIONS = Object.freeze({
     files: { label: "Editor" },
@@ -7548,81 +7629,237 @@ ${content}</tr>
     return { closeIdeHistory: () => ideHistoryView?.close(), initialize, isIdeHistoryOpen: () => ideHistoryView?.isOpen() ?? false, open, render: render2 };
   }
 
-  // frontendview/solo_view/layoutState.js
+  // frontendview/solo_view/layoutGeometry.mjs
   var HISTORY_DEFAULT_WIDTH = 320;
   var ARTIFACT_DEFAULT_WIDTH = 340;
-  var REGION_MIN_WIDTH = 220;
+  var REGION_MIN_WIDTH = 280;
+  var REGION_MAX_WIDTH = 520;
   var CONVERSATION_MIN_WIDTH = 420;
-  var SURFACE_MIN_WIDTH = 760;
+  var SASH_WIDTH = 4;
+  var CASCADE_COLLAPSE_DISTANCE = 48;
+  var CASCADE_RESTORE_HYSTERESIS = 16;
+  function clamp(value, minimum, maximum) {
+    return Math.max(minimum, Math.min(maximum, value));
+  }
+  function finiteWidth(value, fallback) {
+    return Number.isFinite(value) ? Math.max(0, value) : fallback;
+  }
+  function resolveSoloLayout(options2) {
+    const viewportWidth = finiteWidth(options2.viewportWidth, 0);
+    const historyRequestedVisible = options2.historyRequestedVisible !== false;
+    const artifactRequestedVisible = options2.artifactRequestedVisible !== false;
+    let historyVisible = historyRequestedVisible;
+    let artifactVisible = artifactRequestedVisible;
+    const threeRegionMinimum = CONVERSATION_MIN_WIDTH + REGION_MIN_WIDTH * 2 + SASH_WIDTH * 2;
+    const twoRegionMinimum = CONVERSATION_MIN_WIDTH + REGION_MIN_WIDTH + SASH_WIDTH;
+    if (historyVisible && artifactVisible && viewportWidth < threeRegionMinimum) {
+      historyVisible = false;
+    }
+    if (historyVisible && viewportWidth < twoRegionMinimum) {
+      historyVisible = false;
+    }
+    if (artifactVisible && viewportWidth < twoRegionMinimum) {
+      artifactVisible = false;
+    }
+    const sashWidth = (historyVisible ? SASH_WIDTH : 0) + (artifactVisible ? SASH_WIDTH : 0);
+    const sideRegionSpace = Math.max(0, viewportWidth - CONVERSATION_MIN_WIDTH - sashWidth);
+    let historyWidth = 0;
+    let artifactWidth = 0;
+    if (historyVisible && artifactVisible) {
+      historyWidth = clamp(finiteWidth(options2.historyWidth, HISTORY_DEFAULT_WIDTH), REGION_MIN_WIDTH, REGION_MAX_WIDTH);
+      artifactWidth = Math.max(REGION_MIN_WIDTH, finiteWidth(options2.artifactWidth, ARTIFACT_DEFAULT_WIDTH));
+      artifactWidth = Math.min(artifactWidth, Math.max(REGION_MIN_WIDTH, sideRegionSpace - historyWidth));
+      if (historyWidth + artifactWidth > sideRegionSpace) {
+        historyWidth = Math.max(REGION_MIN_WIDTH, sideRegionSpace - artifactWidth);
+      }
+    } else if (historyVisible) {
+      historyWidth = Math.min(
+        clamp(finiteWidth(options2.historyWidth, HISTORY_DEFAULT_WIDTH), REGION_MIN_WIDTH, REGION_MAX_WIDTH),
+        sideRegionSpace
+      );
+    } else if (artifactVisible) {
+      artifactWidth = Math.min(
+        Math.max(REGION_MIN_WIDTH, finiteWidth(options2.artifactWidth, ARTIFACT_DEFAULT_WIDTH)),
+        sideRegionSpace
+      );
+    }
+    const conversationWidth = Math.max(0, viewportWidth - historyWidth - artifactWidth - sashWidth);
+    return {
+      artifactAutoCollapsed: artifactRequestedVisible && !artifactVisible,
+      artifactVisible,
+      artifactWidth,
+      conversationWidth,
+      historyAutoCollapsed: historyRequestedVisible && !historyVisible,
+      historyVisible,
+      historyWidth,
+      viewportWidth
+    };
+  }
+  function resolveArtifactDrag(options2) {
+    const viewportWidth = finiteWidth(options2.viewportWidth, 0);
+    const historyWidth = finiteWidth(options2.historyWidth, HISTORY_DEFAULT_WIDTH);
+    const historyEligible = options2.historyEligible === true;
+    const maximumBoundary = Math.max(CONVERSATION_MIN_WIDTH, viewportWidth - SASH_WIDTH - REGION_MIN_WIDTH);
+    const minimumBoundary = historyEligible ? historyWidth + SASH_WIDTH + CONVERSATION_MIN_WIDTH : CONVERSATION_MIN_WIDTH;
+    const collapseBoundary = minimumBoundary - CASCADE_COLLAPSE_DISTANCE;
+    const restoreBoundary = collapseBoundary + CASCADE_RESTORE_HYSTERESIS;
+    const pointerX = clamp(finiteWidth(options2.pointerX, minimumBoundary), CONVERSATION_MIN_WIDTH, maximumBoundary);
+    let phase = "normal";
+    let effectiveHistoryWidth = historyEligible ? historyWidth : 0;
+    let conversationWidth;
+    let cascadeProgress = 0;
+    if (!historyEligible) {
+      conversationWidth = pointerX;
+    } else if (options2.cascadeCollapsed === true && pointerX < minimumBoundary) {
+      if (pointerX <= restoreBoundary) {
+        phase = "collapsed";
+        effectiveHistoryWidth = 0;
+        conversationWidth = pointerX;
+        cascadeProgress = 1;
+      } else {
+        phase = "restoring";
+        const restoreProgress = (pointerX - restoreBoundary) / (minimumBoundary - restoreBoundary);
+        effectiveHistoryWidth = historyWidth * restoreProgress;
+        conversationWidth = pointerX - effectiveHistoryWidth - SASH_WIDTH;
+        cascadeProgress = 1 - restoreProgress;
+      }
+    } else if (pointerX < minimumBoundary) {
+      const collapseProgress = (minimumBoundary - pointerX) / CASCADE_COLLAPSE_DISTANCE;
+      if (collapseProgress >= 1) {
+        phase = "collapsed";
+        effectiveHistoryWidth = 0;
+        conversationWidth = pointerX;
+        cascadeProgress = 1;
+      } else {
+        phase = "preview";
+        effectiveHistoryWidth = historyWidth * (1 - collapseProgress);
+        conversationWidth = pointerX - effectiveHistoryWidth - SASH_WIDTH;
+        cascadeProgress = collapseProgress;
+      }
+    } else {
+      conversationWidth = pointerX - effectiveHistoryWidth - SASH_WIDTH;
+    }
+    const historyVisible = historyEligible && phase !== "collapsed";
+    const historySashWidth = historyVisible ? SASH_WIDTH : 0;
+    const artifactWidth = Math.max(0, viewportWidth - pointerX - SASH_WIDTH);
+    return {
+      artifactWidth,
+      boundaryX: pointerX,
+      cascadeCollapsed: phase === "collapsed" || phase === "restoring",
+      cascadeProgress,
+      conversationWidth,
+      historySashWidth,
+      historyVisible,
+      historyWidth: effectiveHistoryWidth,
+      phase
+    };
+  }
+
+  // frontendview/solo_view/layoutState.js
+  var REGION_ANIMATION_DURATION = 150;
+  var SETTLE_ANIMATION_DURATION = 120;
   function createSoloLayoutState() {
+    const preferences = {
+      artifactVisible: true,
+      artifactWidth: ARTIFACT_DEFAULT_WIDTH,
+      historyVisible: true,
+      historyWidth: HISTORY_DEFAULT_WIDTH
+    };
     const state = {
+      artifactAutoCollapsed: false,
+      artifactRequestedVisible: true,
       artifactVisible: true,
       artifactWidth: ARTIFACT_DEFAULT_WIDTH,
       conversationWidth: CONVERSATION_MIN_WIDTH,
+      historyAutoCollapsed: false,
+      historyRequestedVisible: true,
       historyVisible: true,
       historyWidth: HISTORY_DEFAULT_WIDTH,
       surfaceMode: document.body.classList.contains("chipos-solo") ? "solo" : "ide",
       transitioning: false,
-      viewportWidth: Math.max(SURFACE_MIN_WIDTH, window.innerWidth)
+      viewportWidth: Math.max(0, window.innerWidth)
     };
     const animationGeneration = { history: 0, artifact: 0 };
+    let appliedLayout;
+    let dragLayout;
     let isArtifactNativeToolVisible = () => false;
+    let lastAppliedHistoryVisible;
     let onApplied = () => {
     };
     let onHistoryShown = () => {
+    };
+    let settleTimer = 0;
+    let cancelActiveDrag = () => {
     };
     function configure(callbacks) {
       isArtifactNativeToolVisible = callbacks.isArtifactNativeToolVisible ?? isArtifactNativeToolVisible;
       onApplied = callbacks.onApplied ?? onApplied;
       onHistoryShown = callbacks.onHistoryShown ?? onHistoryShown;
     }
-    function effectiveArtifactWidth() {
-      if (!state.artifactVisible) {
-        return 0;
-      }
-      const historyWidth = state.historyVisible ? state.historyWidth : 0;
-      const sashWidth = (state.historyVisible ? 4 : 0) + 4;
-      return Math.max(0, state.viewportWidth - historyWidth - state.conversationWidth - sashWidth);
+    function stableLayout() {
+      return resolveSoloLayout({
+        artifactRequestedVisible: preferences.artifactVisible,
+        artifactWidth: preferences.artifactWidth,
+        historyRequestedVisible: preferences.historyVisible,
+        historyWidth: preferences.historyWidth,
+        viewportWidth: state.viewportWidth
+      });
     }
-    function effectiveConversationWidth() {
-      if (state.artifactVisible) {
-        return state.conversationWidth;
-      }
-      const historyWidth = state.historyVisible ? state.historyWidth : 0;
-      const historySashWidth = state.historyVisible ? 4 : 0;
-      return Math.max(0, state.viewportWidth - historyWidth - historySashWidth);
+    function setStateFromLayout(layout2) {
+      state.artifactAutoCollapsed = layout2.artifactAutoCollapsed;
+      state.artifactRequestedVisible = preferences.artifactVisible;
+      state.artifactVisible = layout2.artifactVisible;
+      state.artifactWidth = layout2.artifactWidth;
+      state.conversationWidth = layout2.conversationWidth;
+      state.historyAutoCollapsed = layout2.historyAutoCollapsed;
+      state.historyRequestedVisible = preferences.historyVisible;
+      state.historyVisible = layout2.historyVisible;
+      state.historyWidth = layout2.historyWidth;
     }
-    function apply() {
+    function apply(force = false) {
       const body = document.body;
-      const artifactWidth = effectiveArtifactWidth();
-      const conversationWidth = effectiveConversationWidth();
-      state.artifactWidth = artifactWidth;
-      body.style.setProperty("--solo-viewport-width", `${state.viewportWidth}px`);
-      body.style.setProperty("--solo-history-width", state.historyVisible ? `${state.historyWidth}px` : "0px");
-      body.style.setProperty("--solo-history-sash-width", state.historyVisible ? "4px" : "0px");
-      body.style.setProperty("--solo-conversation-width", `${conversationWidth}px`);
-      body.style.setProperty("--solo-artifact-width", state.artifactVisible ? `${artifactWidth}px` : "0px");
-      body.style.setProperty("--solo-artifact-sash-width", state.artifactVisible ? "4px" : "0px");
+      const layout2 = dragLayout ?? stableLayout();
+      const previousHistoryVisible = lastAppliedHistoryVisible;
+      appliedLayout = layout2;
+      setStateFromLayout(layout2);
+      body.style.setProperty("--solo-viewport-width", `${layout2.viewportWidth}px`);
+      body.style.setProperty("--solo-history-width", `${layout2.historyWidth}px`);
+      body.style.setProperty("--solo-history-sash-width", layout2.historyVisible ? `${SASH_WIDTH}px` : "0px");
+      body.style.setProperty("--solo-conversation-width", `${layout2.conversationWidth}px`);
+      body.style.setProperty("--solo-artifact-width", `${layout2.artifactWidth}px`);
+      body.style.setProperty("--solo-artifact-sash-width", layout2.artifactVisible ? `${SASH_WIDTH}px` : "0px");
+      const cascadeProgress = layout2.cascadeProgress ?? 0;
+      body.style.setProperty("--solo-history-cascade-progress", String(cascadeProgress));
+      body.style.setProperty("--solo-history-cascade-opacity", String(1 - cascadeProgress));
+      body.style.setProperty("--solo-history-cascade-offset", `${-16 * cascadeProgress}px`);
       body.classList.toggle("solo-artifact-native-tool-active", isArtifactNativeToolVisible());
-      body.classList.toggle("solo-history-collapsed", !state.historyVisible);
-      body.classList.toggle("solo-artifact-collapsed", !state.artifactVisible);
+      body.classList.toggle("solo-history-collapsed", !layout2.historyVisible);
+      body.classList.toggle("solo-history-auto-collapsed", layout2.historyAutoCollapsed === true);
+      body.classList.toggle("solo-artifact-collapsed", !layout2.artifactVisible);
+      body.classList.toggle("solo-artifact-auto-collapsed", layout2.artifactAutoCollapsed === true);
       const solo = state.surfaceMode === "solo";
       for (const id of ["soloHistoryCollapse", "soloHistoryRestore"]) {
-        document.getElementById(id)?.setAttribute("aria-expanded", String(solo && state.historyVisible));
+        document.getElementById(id)?.setAttribute("aria-expanded", String(solo && layout2.historyVisible));
       }
       for (const id of ["soloArtifactCollapse", "soloArtifactRestore"]) {
-        document.getElementById(id)?.setAttribute("aria-expanded", String(solo && state.artifactVisible));
+        document.getElementById(id)?.setAttribute("aria-expanded", String(solo && layout2.artifactVisible));
       }
-      document.getElementById("soloHistorySash")?.setAttribute("aria-valuenow", String(Math.round(state.historyWidth)));
-      document.getElementById("soloArtifactSash")?.setAttribute("aria-valuenow", String(Math.round(artifactWidth)));
-      onApplied();
+      const historySash = document.getElementById("soloHistorySash");
+      historySash?.setAttribute("aria-valuemin", String(REGION_MIN_WIDTH));
+      historySash?.setAttribute("aria-valuemax", String(REGION_MAX_WIDTH));
+      historySash?.setAttribute("aria-valuenow", String(Math.round(layout2.historyWidth)));
+      const artifactSash = document.getElementById("soloArtifactSash");
+      artifactSash?.setAttribute("aria-valuemin", String(REGION_MIN_WIDTH));
+      artifactSash?.setAttribute("aria-valuemax", String(Math.max(REGION_MIN_WIDTH, Math.round(state.viewportWidth - CONVERSATION_MIN_WIDTH - SASH_WIDTH))));
+      artifactSash?.setAttribute("aria-valuenow", String(Math.round(layout2.artifactWidth)));
+      lastAppliedHistoryVisible = layout2.historyVisible;
+      if (previousHistoryVisible === false && layout2.historyVisible) {
+        onHistoryShown();
+      }
+      onApplied(force);
     }
-    function clampWidth(regionRole, width) {
-      if (regionRole === "history") {
-        return Math.max(REGION_MIN_WIDTH, Math.min(520, state.viewportWidth - state.conversationWidth - REGION_MIN_WIDTH - 8, width));
-      }
-      const historyWidth = state.historyVisible ? state.historyWidth : 0;
-      return Math.max(REGION_MIN_WIDTH, Math.min(520, state.viewportWidth - historyWidth - CONVERSATION_MIN_WIDTH - 8, width));
+    function isMotionReduced() {
+      return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     }
     function regionFor(regionRole) {
       return document.getElementById(regionRole === "history" ? "soloHistoryRegion" : "soloArtifactRegion");
@@ -7631,149 +7868,292 @@ ${content}</tr>
       const rect = region.getBoundingClientRect();
       return regionRole === "history" ? -Math.max(rect.width, rect.right) : Math.max(rect.width, window.innerWidth - rect.left);
     }
-    function setArtifactWidth(width) {
-      const historyWidth = state.historyVisible ? state.historyWidth : 0;
-      const sashWidth = (state.historyVisible ? 4 : 0) + (state.artifactVisible ? 4 : 0);
-      state.conversationWidth = Math.max(CONVERSATION_MIN_WIDTH, state.viewportWidth - historyWidth - sashWidth - clampWidth("artifact", width));
-    }
-    async function toggle(regionRole, requestedVisible) {
-      const stateKey = regionRole === "history" ? "historyVisible" : "artifactVisible";
-      const nextVisible = typeof requestedVisible === "boolean" ? requestedVisible : !state[stateKey];
-      if (nextVisible === state[stateKey]) {
+    async function animateRegion(regionRole, entering) {
+      const region = regionFor(regionRole);
+      if (!region || state.surfaceMode !== "solo" || isMotionReduced()) {
         return;
       }
-      const region = regionFor(regionRole);
+      const offset = travel(region, regionRole);
+      const frames = entering ? [{ opacity: 0, transform: `translateX(${offset}px)` }, { opacity: 1, transform: "translateX(0)" }] : [{ opacity: 1, transform: "translateX(0)" }, { opacity: 0, transform: `translateX(${offset}px)` }];
+      try {
+        await region.animate(frames, { duration: REGION_ANIMATION_DURATION, easing: "ease-out" }).finished;
+      } catch {
+      }
+    }
+    function startSettling() {
+      window.clearTimeout(settleTimer);
+      if (isMotionReduced()) {
+        document.body.classList.remove("solo-layout-settling");
+        return;
+      }
+      document.body.classList.add("solo-layout-settling");
+      settleTimer = window.setTimeout(() => {
+        document.body.classList.remove("solo-layout-settling");
+      }, SETTLE_ANIMATION_DURATION + 32);
+    }
+    function maximumHistoryWidth() {
+      const layout2 = stableLayout();
+      const artifactSpace = layout2.artifactVisible ? layout2.artifactWidth + SASH_WIDTH : 0;
+      return Math.max(REGION_MIN_WIDTH, Math.min(REGION_MAX_WIDTH, state.viewportWidth - artifactSpace - CONVERSATION_MIN_WIDTH - SASH_WIDTH));
+    }
+    function setHistoryWidth(width) {
+      preferences.historyWidth = Math.max(REGION_MIN_WIDTH, Math.min(maximumHistoryWidth(), width));
+      apply();
+    }
+    function maximumArtifactWidth() {
+      const layout2 = stableLayout();
+      const historySpace = layout2.historyVisible ? layout2.historyWidth + SASH_WIDTH : 0;
+      return Math.max(REGION_MIN_WIDTH, state.viewportWidth - historySpace - CONVERSATION_MIN_WIDTH - SASH_WIDTH);
+    }
+    function setArtifactWidth(width) {
+      preferences.artifactWidth = Math.max(REGION_MIN_WIDTH, Math.min(maximumArtifactWidth(), width));
+      apply();
+    }
+    async function toggle(regionRole, requestedVisible) {
+      const preferenceKey = regionRole === "history" ? "historyVisible" : "artifactVisible";
+      const nextVisible = typeof requestedVisible === "boolean" ? requestedVisible : !preferences[preferenceKey];
+      if (nextVisible === preferences[preferenceKey]) {
+        return;
+      }
       const generation = ++animationGeneration[regionRole];
-      const canAnimate = region && state.surfaceMode === "solo" && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-      if (!nextVisible && canAnimate) {
-        try {
-          await region.animate([
-            { opacity: 1, transform: "translateX(0)" },
-            { opacity: 0, transform: `translateX(${travel(region, regionRole)}px)` }
-          ], { duration: 150, easing: "ease-out" }).finished;
-        } catch {
-          return;
-        }
+      const wasVisible = appliedLayout?.[preferenceKey] === true;
+      if (!nextVisible && wasVisible) {
+        await animateRegion(regionRole, false);
         if (generation !== animationGeneration[regionRole]) {
           return;
         }
       }
-      state[stateKey] = nextVisible;
-      apply();
-      if (regionRole === "history" && nextVisible) {
-        onHistoryShown();
+      preferences[preferenceKey] = nextVisible;
+      startSettling();
+      apply(true);
+      const isVisible = appliedLayout?.[preferenceKey] === true;
+      if (nextVisible && isVisible) {
+        await animateRegion(regionRole, true);
       }
-      if (nextVisible && canAnimate) {
-        try {
-          await region.animate([
-            { opacity: 0, transform: `translateX(${travel(region, regionRole)}px)` },
-            { opacity: 1, transform: "translateX(0)" }
-          ], { duration: 150, easing: "ease-out" }).finished;
-        } catch {
-        }
-      }
-      onApplied(true);
     }
-    function attachSash(regionRole) {
-      const sash = document.getElementById(regionRole === "history" ? "soloHistorySash" : "soloArtifactSash");
+    function attachHistorySash() {
+      const sash = document.getElementById("soloHistorySash");
       if (!sash) {
         return;
       }
+      let pointerId;
       let startX = 0;
       let startWidth = 0;
-      const resize = (clientX) => {
-        const delta = clientX - startX;
-        const nextWidth = startWidth + (regionRole === "history" ? delta : -delta);
-        if (regionRole === "history") {
-          state.historyWidth = clampWidth(regionRole, nextWidth);
-        } else {
-          setArtifactWidth(nextWidth);
-        }
-        apply();
-      };
       sash.addEventListener("pointerdown", (event) => {
+        pointerId = event.pointerId;
         startX = event.clientX;
-        startWidth = regionRole === "history" ? state.historyWidth : effectiveArtifactWidth();
+        startWidth = preferences.historyWidth;
         sash.classList.add("dragging");
-        sash.setPointerCapture(event.pointerId);
+        sash.setPointerCapture(pointerId);
         event.preventDefault();
       });
       sash.addEventListener("pointermove", (event) => {
-        if (sash.hasPointerCapture(event.pointerId)) {
-          resize(event.clientX);
+        if (pointerId === event.pointerId && sash.hasPointerCapture(pointerId)) {
+          setHistoryWidth(startWidth + event.clientX - startX);
         }
       });
-      const finishResize = (event) => {
-        if (sash.hasPointerCapture(event.pointerId)) {
-          sash.releasePointerCapture(event.pointerId);
+      const finish = (event) => {
+        if (pointerId !== event.pointerId) {
+          return;
         }
+        if (sash.hasPointerCapture(pointerId)) {
+          sash.releasePointerCapture(pointerId);
+        }
+        pointerId = void 0;
         sash.classList.remove("dragging");
       };
-      sash.addEventListener("pointerup", finishResize);
-      sash.addEventListener("pointercancel", finishResize);
-      sash.addEventListener("dblclick", () => {
-        if (regionRole === "history") {
-          state.historyWidth = HISTORY_DEFAULT_WIDTH;
-        } else {
-          setArtifactWidth(ARTIFACT_DEFAULT_WIDTH);
-        }
-        apply();
-      });
+      sash.addEventListener("pointerup", finish);
+      sash.addEventListener("pointercancel", finish);
+      sash.addEventListener("dblclick", () => setHistoryWidth(HISTORY_DEFAULT_WIDTH));
       sash.addEventListener("keydown", (event) => {
         if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") {
           return;
         }
-        const direction = event.key === "ArrowRight" ? 1 : -1;
-        if (regionRole === "history") {
-          state.historyWidth = clampWidth(regionRole, state.historyWidth + direction * 16);
-        } else {
-          setArtifactWidth(effectiveArtifactWidth() - direction * 16);
+        setHistoryWidth(preferences.historyWidth + (event.key === "ArrowRight" ? 16 : -16));
+        event.preventDefault();
+      });
+    }
+    function attachArtifactSash() {
+      const sash = document.getElementById("soloArtifactSash");
+      const surface = document.getElementById("soloSurface");
+      if (!sash || !surface) {
+        return;
+      }
+      let session;
+      let pointerFrame = 0;
+      let pendingClientX;
+      const updateDrag = (clientX) => {
+        if (!session) {
+          return;
         }
+        const result = resolveArtifactDrag({
+          cascadeCollapsed: session.cascadeCollapsed,
+          historyEligible: session.historyEligible,
+          historyWidth: session.historyWidth,
+          pointerX: clientX - session.surfaceLeft,
+          viewportWidth: session.viewportWidth
+        });
+        session.cascadeCollapsed = result.cascadeCollapsed;
+        session.result = result;
+        dragLayout = {
+          artifactAutoCollapsed: false,
+          artifactVisible: true,
+          artifactWidth: result.artifactWidth,
+          cascadeProgress: result.cascadeProgress,
+          conversationWidth: result.conversationWidth,
+          historyAutoCollapsed: false,
+          historyVisible: result.historyVisible,
+          historyWidth: result.historyWidth,
+          viewportWidth: session.viewportWidth
+        };
         apply();
+      };
+      const flushPointerFrame = () => {
+        if (pointerFrame) {
+          cancelAnimationFrame(pointerFrame);
+          pointerFrame = 0;
+        }
+        if (pendingClientX !== void 0) {
+          updateDrag(pendingClientX);
+          pendingClientX = void 0;
+        }
+      };
+      const finish = (event, cancelled = false) => {
+        if (!session || event && event.pointerId !== session.pointerId) {
+          return;
+        }
+        if (event && !cancelled) {
+          pendingClientX = event.clientX;
+        }
+        flushPointerFrame();
+        const finishedSession = session;
+        session = void 0;
+        cancelActiveDrag = () => {
+        };
+        if (sash.hasPointerCapture(finishedSession.pointerId)) {
+          sash.releasePointerCapture(finishedSession.pointerId);
+        }
+        sash.classList.remove("dragging");
+        document.body.classList.remove("solo-cascade-dragging");
+        if (cancelled || !finishedSession.result) {
+          Object.assign(preferences, finishedSession.preferences);
+          startSettling();
+        } else {
+          const result = finishedSession.result;
+          const restoresHistory = result.phase === "restoring" || result.phase === "preview" || result.phase === "normal";
+          preferences.historyVisible = finishedSession.historyEligible ? restoresHistory : finishedSession.preferences.historyVisible;
+          preferences.historyWidth = finishedSession.preferences.historyWidth;
+          if (finishedSession.historyEligible && restoresHistory && result.boundaryX < finishedSession.minimumBoundary) {
+            preferences.artifactWidth = Math.max(REGION_MIN_WIDTH, finishedSession.viewportWidth - finishedSession.minimumBoundary - SASH_WIDTH);
+            startSettling();
+          } else {
+            preferences.artifactWidth = Math.max(REGION_MIN_WIDTH, result.artifactWidth);
+          }
+        }
+        dragLayout = void 0;
+        apply(true);
+      };
+      sash.addEventListener("pointerdown", (event) => {
+        const surfaceRect = surface.getBoundingClientRect();
+        const layout2 = appliedLayout ?? stableLayout();
+        const historyEligible = layout2.historyVisible && preferences.historyVisible;
+        session = {
+          cascadeCollapsed: false,
+          historyEligible,
+          historyWidth: layout2.historyWidth,
+          minimumBoundary: historyEligible ? layout2.historyWidth + SASH_WIDTH + CONVERSATION_MIN_WIDTH : CONVERSATION_MIN_WIDTH,
+          pointerId: event.pointerId,
+          preferences: { ...preferences },
+          result: void 0,
+          surfaceLeft: surfaceRect.left,
+          viewportWidth: surfaceRect.width
+        };
+        state.viewportWidth = surfaceRect.width;
+        sash.classList.add("dragging");
+        document.body.classList.add("solo-cascade-dragging");
+        sash.setPointerCapture(event.pointerId);
+        cancelActiveDrag = () => finish(void 0, true);
+        updateDrag(event.clientX);
+        event.preventDefault();
+      });
+      sash.addEventListener("pointermove", (event) => {
+        if (!session || event.pointerId !== session.pointerId || !sash.hasPointerCapture(event.pointerId)) {
+          return;
+        }
+        pendingClientX = event.clientX;
+        if (!pointerFrame) {
+          pointerFrame = requestAnimationFrame(() => {
+            pointerFrame = 0;
+            if (pendingClientX !== void 0) {
+              updateDrag(pendingClientX);
+              pendingClientX = void 0;
+            }
+          });
+        }
+      });
+      sash.addEventListener("pointerup", (event) => finish(event));
+      sash.addEventListener("pointercancel", (event) => finish(event, true));
+      sash.addEventListener("dblclick", () => setArtifactWidth(ARTIFACT_DEFAULT_WIDTH));
+      sash.addEventListener("keydown", (event) => {
+        if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") {
+          return;
+        }
+        setArtifactWidth(preferences.artifactWidth + (event.key === "ArrowLeft" ? 16 : -16));
         event.preventDefault();
       });
     }
     function initialize() {
-      attachSash("history");
-      attachSash("artifact");
+      attachHistorySash();
+      attachArtifactSash();
       window.addEventListener("resize", () => {
+        cancelActiveDrag();
         if (state.surfaceMode === "solo" && !state.transitioning) {
-          state.viewportWidth = Math.max(SURFACE_MIN_WIDTH, window.innerWidth);
+          state.viewportWidth = Math.max(0, window.innerWidth);
+        }
+        const nextLayout = stableLayout();
+        if (appliedLayout && (appliedLayout.historyVisible !== nextLayout.historyVisible || appliedLayout.artifactVisible !== nextLayout.artifactVisible)) {
+          startSettling();
         }
         apply();
       });
       apply();
     }
     function beginTransition() {
+      cancelActiveDrag();
       state.transitioning = true;
     }
     function completeTransition() {
       state.transitioning = false;
       if (state.surfaceMode === "solo") {
-        state.viewportWidth = Math.max(SURFACE_MIN_WIDTH, window.innerWidth);
+        state.viewportWidth = Math.max(0, window.innerWidth);
       }
       apply();
     }
     function enterSolo(options2 = {}) {
-      if (Number.isFinite(options2.conversationWidth) && options2.conversationWidth > 0) {
-        state.conversationWidth = options2.conversationWidth;
-      }
       if (Number.isFinite(options2.viewportWidth) && options2.viewportWidth > 0) {
-        state.viewportWidth = Math.max(SURFACE_MIN_WIDTH, options2.viewportWidth);
+        state.viewportWidth = options2.viewportWidth;
+      }
+      if (Number.isFinite(options2.conversationWidth) && options2.conversationWidth > 0 && preferences.artifactVisible) {
+        const historySpace = preferences.historyVisible ? preferences.historyWidth + SASH_WIDTH : 0;
+        preferences.artifactWidth = Math.max(
+          REGION_MIN_WIDTH,
+          state.viewportWidth - historySpace - SASH_WIDTH - Math.max(CONVERSATION_MIN_WIDTH, options2.conversationWidth)
+        );
       }
       state.surfaceMode = "solo";
       apply();
     }
     function enterIde() {
+      cancelActiveDrag();
       state.surfaceMode = "ide";
       apply();
     }
     function snapshot() {
       return {
-        artifactVisible: state.artifactVisible,
-        artifactWidth: effectiveArtifactWidth(),
-        historyVisible: state.historyVisible,
-        historyWidth: state.historyWidth
+        artifactVisible: preferences.artifactVisible,
+        artifactWidth: preferences.artifactWidth,
+        historyVisible: preferences.historyVisible,
+        historyWidth: preferences.historyWidth
       };
     }
     return { apply, beginTransition, completeTransition, configure, enterIde, enterSolo, initialize, snapshot, state, toggle, travel };
@@ -8012,6 +8392,7 @@ ${content}</tr>
   var layout = createSoloLayoutState();
   var artifactRegion = createArtifactRegion({ bus, host, layout });
   var historyRegion = createHistoryRegion({ bus, host, layout });
+  var sharedTitleBar = createSharedTitleBar({ bus, host, layout });
   var SESSION_EVENTS = /* @__PURE__ */ new Set([
     "taskStarted",
     "taskStopped",
@@ -8075,8 +8456,11 @@ ${content}</tr>
   init16(deps);
   init17(deps);
   init6(deps);
+  sharedTitleBar.initialize();
   artifactRegion.initialize();
-  layout.configure({ onHistoryShown: () => host.send("requestSoloHistory") });
+  layout.configure({
+    onHistoryShown: () => host.send("requestSoloHistory")
+  });
   layout.initialize();
   historyRegion.initialize();
   initializeSoloSurfaceController({ artifactRegion, bus, historyRegion, host, layout });

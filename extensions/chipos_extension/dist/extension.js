@@ -5496,6 +5496,15 @@ var MCPRegistryService = class {
 };
 
 // backend_logic/main_panel_logic/ChatPanelProvider.ts
+var TITLE_BAR_COMMANDS = /* @__PURE__ */ new Set([
+  "chipos.newSession",
+  "chipos.sessionHistory",
+  "chipos.openSettings",
+  "chipos.openMcpSettings",
+  "chipos.clearHistory",
+  "chipos.closeAllSessions",
+  "chipos.disconnect"
+]);
 var ChatPanelProvider = class _ChatPanelProvider {
   constructor(extensionUri, context) {
     this._sessions = /* @__PURE__ */ new Map();
@@ -5807,6 +5816,23 @@ var ChatPanelProvider = class _ChatPanelProvider {
       }
       case "requestSoloHistory": {
         this._postHistory();
+        break;
+      }
+      case "executeTitleBarCommand": {
+        const command = String(msg.command || "");
+        if (!TITLE_BAR_COMMANDS.has(command)) {
+          console.warn(`[ChipOS] Ignoring unknown title bar command '${command}'`);
+          break;
+        }
+        await vscode10.commands.executeCommand(command);
+        break;
+      }
+      case "requestTitleBarLayout": {
+        const data = await vscode10.commands.executeCommand("workbench.action.chipos.getTitleBarLayout");
+        this._postToWebview({
+          type: "titleBarLayout",
+          data: data ?? { modeSwitcherLeft: 12, modeSwitcherWidth: 104, titleBarHeight: 35 }
+        });
         break;
       }
       case "resumeByTrace": {

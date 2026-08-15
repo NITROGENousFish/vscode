@@ -125,6 +125,24 @@ html.chipos-solo-mode .monaco-workbench .part.auxiliarybar > .title {
 	display: none !important;
 }
 
+/* ChipOS owns one shared Webview title bar in IDE and SOLO. Release the native
+ * auxiliary-bar title only while the ChipOS container is active; other
+ * Secondary Side Bar containers keep the standard Workbench chrome. */
+.monaco-workbench .part.auxiliarybar[data-active-composite="workbench.view.extension.chipos-sidebar"] > .title {
+	display: none !important;
+}
+
+.monaco-workbench .part.auxiliarybar[data-active-composite="workbench.view.extension.chipos-sidebar"] > .content {
+	position: absolute !important;
+	inset: 0 !important;
+	width: auto !important;
+	height: auto !important;
+}
+
+.monaco-workbench .part.auxiliarybar[data-active-composite="workbench.view.extension.chipos-sidebar"] > .content > .composite {
+	height: 100% !important;
+}
+
 html.chipos-solo-mode .monaco-workbench .part.auxiliarybar > .content {
 	position: absolute !important;
 	inset: 0 !important;

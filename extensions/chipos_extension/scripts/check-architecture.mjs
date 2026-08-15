@@ -4,10 +4,11 @@ import { fileURLToPath } from 'node:url';
 
 const extensionRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = relativePath => readFile(path.join(extensionRoot, relativePath), 'utf8');
-const [manifestText, terminology, html, frontendBundle, backendBundle] = await Promise.all([
+const [manifestText, terminology, html, css, frontendBundle, backendBundle] = await Promise.all([
 	read('package.json'),
 	read('docs/solo-page-terminology.md'),
 	read('dist/webview/media/chat.html'),
+	read('dist/webview/media/chat.css'),
 	read('dist/webview/media/chat.js'),
 	read('dist/extension.js'),
 ]);
@@ -31,7 +32,8 @@ for (const regionName of ['History', 'Conversation', 'Artifact']) {
 	assert(html.includes(`id="solo${regionName}Main"`), `${regionName} must expose a named Solo Main.`);
 }
 assert(html.includes('id="soloConversationExitToIde"'), 'Conversation Bar is missing soloConversationExitToIde.');
-assert(html.includes('id="soloConversationExitToIde" class="solo-bar-action solo-conversation-exit-to-ide" type="button" role="switch" aria-checked="true"'), 'Conversation Bar mode control must expose the active SOLO switch state.');
+assert(html.includes('id="soloConversationExitToIde" class="solo-bar-action solo-surface-mode-switcher" type="button" role="switch" aria-checked="true"'), 'Solo Surface mode control must expose the active SOLO switch state.');
+assert(html.includes('id="soloConversationTitleActions"'), 'Conversation Bar is missing the shared title actions.');
 for (const artifactBarPart of ['soloArtifactToolTabs', 'soloArtifactAddTool', 'soloArtifactActiveToolBar', 'soloArtifactToolItemTabs', 'soloArtifactEditorCompanionActions', 'soloArtifactCollapse']) {
 	assert(html.includes(`id="${artifactBarPart}"`), `Artifact Bar is missing ${artifactBarPart}.`);
 }
@@ -55,6 +57,10 @@ for (const eventName of ['surfaceModePrepare', 'surfaceModePrepared', 'surfaceMo
 for (const geometryField of ['conversationBounds', 'conversationWidth', 'viewportHeight', 'viewportWidth', '--solo-conversation-width', '--solo-viewport-width']) {
 	assert(frontendBundle.includes(geometryField), `Frontend bundle is missing transition geometry field ${geometryField}.`);
 }
+for (const responsivePrimitive of ['artifactAutoCollapsed', 'historyAutoCollapsed', 'cascadeCollapsed', 'solo-cascade-dragging']) {
+	assert(frontendBundle.includes(responsivePrimitive) || css.includes(responsivePrimitive), `Solo layout is missing responsive primitive ${responsivePrimitive}.`);
+}
+assert(!css.includes('body.chipos-solo {\n  min-width: 760px;'), 'Solo Surface must use the real viewport width.');
 for (const transitionPrimitive of ['translate3d', 'clipPath', 'cubic-bezier(0.2, 0, 0, 1)']) {
 	assert(frontendBundle.includes(transitionPrimitive), `Frontend bundle is missing synchronized transition primitive ${transitionPrimitive}.`);
 }
@@ -63,6 +69,14 @@ for (const legacyEventName of ['toggleArtifacts', 'soloToolLayout']) {
 }
 for (const commandName of ['chipos.setSurfaceMode', 'workbench.action.chipos.soloArtifactTool', 'requestSoloHistory']) {
 	assert(backendBundle.includes(commandName), `Backend bundle is missing ${commandName}.`);
+}
+for (const titleBarCommand of ['chipos.newSession', 'chipos.sessionHistory', 'chipos.openSettings', 'chipos.openMcpSettings', 'chipos.clearHistory', 'chipos.closeAllSessions', 'chipos.disconnect']) {
+	assert(frontendBundle.includes(titleBarCommand), `Shared title bar is missing ${titleBarCommand}.`);
+}
+assert(frontendBundle.includes('showInSolo: false'), 'Solo must disable the History title action through shared configuration.');
+assert(!manifest.contributes.menus['view/title'], 'ChipOS must not duplicate shared title actions in the native view/title menu.');
+for (const titleBarVariable of ['--solo-title-bar-height', '--solo-mode-switcher-left', '--solo-mode-switcher-width']) {
+	assert(css.includes(titleBarVariable), `Generated styles are missing ${titleBarVariable}.`);
 }
 assert(backendBundle.includes('conversationWidth'), 'Backend bundle must relay the stable Conversation Region width.');
 for (const forbiddenAnimationPrimitive of ['startViewTransition', '::view-transition-', 'duration: 380']) {

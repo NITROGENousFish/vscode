@@ -43,6 +43,22 @@ type SurfaceModeCommand = 'ide' | 'solo' | 'toggleHistory' | 'toggleArtifact' | 
 
 type SoloArtifactToolKind = 'files' | 'terminal' | 'browser' | 'changes';
 
+interface TitleBarLayout {
+  readonly modeSwitcherLeft: number;
+  readonly modeSwitcherWidth: number;
+  readonly titleBarHeight: number;
+}
+
+const TITLE_BAR_COMMANDS = new Set([
+  'chipos.newSession',
+  'chipos.sessionHistory',
+  'chipos.openSettings',
+  'chipos.openMcpSettings',
+  'chipos.clearHistory',
+  'chipos.closeAllSessions',
+  'chipos.disconnect',
+]);
+
 export class ChatPanelProvider implements vscode.WebviewViewProvider {
   public static readonly viewType = 'chipos.chatView';
 
@@ -446,6 +462,25 @@ export class ChatPanelProvider implements vscode.WebviewViewProvider {
 
       case 'requestSoloHistory': {
         this._postHistory();
+        break;
+      }
+
+      case 'executeTitleBarCommand': {
+        const command = String(msg.command || '');
+        if (!TITLE_BAR_COMMANDS.has(command)) {
+          console.warn(`[ChipOS] Ignoring unknown title bar command '${command}'`);
+          break;
+        }
+        await vscode.commands.executeCommand(command);
+        break;
+      }
+
+      case 'requestTitleBarLayout': {
+        const data = await vscode.commands.executeCommand<TitleBarLayout>('workbench.action.chipos.getTitleBarLayout');
+        this._postToWebview({
+          type: 'titleBarLayout',
+          data: data ?? { modeSwitcherLeft: 12, modeSwitcherWidth: 104, titleBarHeight: 35 },
+        });
         break;
       }
 
