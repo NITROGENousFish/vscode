@@ -27,10 +27,21 @@ export interface IChipOSSoloArtifactEditorGroupState {
 	readonly activeItemId?: string;
 	readonly items: readonly IChipOSSoloArtifactEditorGroupItem[];
 	readonly kind: string;
+	readonly supportsCloseItem: boolean;
+	readonly supportsNewItem: boolean;
 }
 
 export interface IChipOSSoloArtifactEditorGroupRegistryOptions {
 	readonly getTargetGroup: () => IEditorGroup;
+}
+
+interface IChipOSSoloArtifactEditorPlacement {
+	readonly active: boolean;
+	readonly groupId: number;
+	readonly index: number;
+	readonly pinned: boolean;
+	readonly sticky: boolean;
+	readonly transient: boolean;
 }
 
 /**
@@ -40,7 +51,11 @@ export interface IChipOSSoloArtifactEditorGroupRegistryOptions {
  */
 export abstract class ChipOSSoloArtifactEditorGroupAdapter {
 
-	constructor(readonly kind: string) { }
+	constructor(
+		readonly kind: string,
+		readonly supportsCloseItem: boolean,
+		readonly supportsNewItem: boolean,
+	) { }
 
 	abstract matches(editor: EditorInput): boolean;
 
@@ -56,7 +71,7 @@ export abstract class ChipOSSoloArtifactEditorGroupAdapter {
 export class ChipOSSoloBrowserEditorGroupAdapter extends ChipOSSoloArtifactEditorGroupAdapter {
 
 	constructor() {
-		super('browser');
+		super('browser', true, true);
 	}
 
 	override matches(editor: EditorInput): boolean {
@@ -86,7 +101,7 @@ export class ChipOSSoloBrowserEditorGroupAdapter extends ChipOSSoloArtifactEdito
 export class ChipOSSoloFilesEditorGroupAdapter extends ChipOSSoloArtifactEditorGroupAdapter {
 
 	constructor() {
-		super('files');
+		super('files', true, true);
 	}
 
 	override matches(_editor: EditorInput): boolean {
@@ -97,8 +112,9 @@ export class ChipOSSoloFilesEditorGroupAdapter extends ChipOSSoloArtifactEditorG
 /**
  * Central type marker and same-window grouping layer for editor-backed
  * Artifact tools. Each registered kind gets one temporary group in the main
- * EditorPart. SOLO maximizes the selected group; leaving SOLO merges every
- * temporary group into the original IDE group.
+ * EditorPart. SOLO maximizes the selected group; leaving SOLO first restores
+ * every pre-existing input to its original group and tab position, then merges
+ * inputs created in SOLO into the original active IDE group.
  */
 export class ChipOSSoloArtifactEditorGroupRegistry extends Disposable {
 
@@ -106,6 +122,9 @@ export class ChipOSSoloArtifactEditorGroupRegistry extends Disposable {
 	private readonly groups = new Map<string, IEditorGroup>();
 	private readonly createdGroupIds = new Set<number>();
 	private readonly editorIds = new WeakMap<EditorInput, string>();
+	private readonly originalEditorPlacements = new Map<EditorInput, IChipOSSoloArtifactEditorPlacement>();
+	private readonly originalGroupLockStates = new Map<number, boolean>();
+	private projectionPartOptions: IDisposable | undefined;
 	private editorIdPool = 0;
 	private reconciliationDepth = 0;
 
@@ -151,18 +170,23 @@ export class ChipOSSoloArtifactEditorGroupRegistry extends Disposable {
 		return this.reconciliationDepth > 0;
 	}
 
-	hasEditors(kind: string): boolean {
-		const adapter = this.getAdapter(kind);
-		return this.editorGroupsService.mainPart.groups.some(group => group.editors.some(editor => adapter.matches(editor)));
+	hasAdapter(kind: string): boolean {
+		return this.adapters.has(kind);
 	}
 
-	ensureGroup(kind: string): IEditorGroup {
-		return this.reconcile(() => this.ensureGroupInternal(kind, true));
+	hasEditors(kind: string): boolean {
+		this.getAdapter(kind);
+		return this.editorGroupsService.mainPart.groups.some(group => group.editors.some(editor => this.getKind(editor) === kind));
+	}
+
+	ensureGroup(kind: string, activate = true): IEditorGroup {
+		return this.reconcile(() => this.ensureGroupInternal(kind, activate));
 	}
 
 	/** Classify and collect every existing main-window editor before SOLO paints. */
 	groupExistingEditors(): ReadonlySet<string> {
 		return this.reconcile(() => {
+			this.captureOriginalEditorPlacements();
 			const kinds = new Set<string>();
 			for (const group of this.editorGroupsService.mainPart.groups) {
 				for (const editor of group.editors) {
@@ -191,15 +215,21 @@ export class ChipOSSoloArtifactEditorGroupRegistry extends Disposable {
 			if (!group) {
 				continue;
 			}
-			const items = group.editors.map(editor => ({
+			// A released temporary group can be merged into another registered
+			// group's physical container. Keep protocol state classified by adapter
+			// kind so preserved Browser pages never surface as Editor file tabs.
+			const editors = group.editors.filter(editor => this.getKind(editor) === kind);
+			const items = editors.map(editor => ({
 				id: this.getEditorId(editor),
 				label: editor.getName(),
 			}));
-			const activeEditor = group.activeEditor;
+			const activeEditor = group.activeEditor && this.getKind(group.activeEditor) === kind ? group.activeEditor : undefined;
 			states.push({
 				activeItemId: activeEditor ? this.getEditorId(activeEditor) : undefined,
 				items,
 				kind,
+				supportsCloseItem: this.getAdapter(kind).supportsCloseItem,
+				supportsNewItem: this.getAdapter(kind).supportsNewItem,
 			});
 		}
 		return states;
@@ -207,7 +237,7 @@ export class ChipOSSoloArtifactEditorGroupRegistry extends Disposable {
 
 	getEditor(kind: string, itemId: string): EditorInput | undefined {
 		const group = this.getGroup(kind);
-		return group?.editors.find(editor => this.getEditorId(editor) === itemId);
+		return group?.editors.find(editor => this.getKind(editor) === kind && this.getEditorId(editor) === itemId);
 	}
 
 	private ensureGroupInternal(kind: string, activate: boolean): IEditorGroup {
@@ -237,14 +267,14 @@ export class ChipOSSoloArtifactEditorGroupRegistry extends Disposable {
 		return group;
 	}
 
-	async openNew(kind: string): Promise<EditorInput | undefined> {
+	async openNew(kind: string, activate = true): Promise<EditorInput | undefined> {
 		const adapter = this.getAdapter(kind);
 		const editor = adapter.createEditor();
 		if (!editor) {
 			return undefined;
 		}
 
-		const group = this.ensureGroup(kind);
+		const group = this.ensureGroup(kind, activate);
 		const editorPane = await this.editorService.openEditor(editor, group);
 		const input = editorPane?.input;
 		if (input && adapter.matches(input)) {
@@ -255,17 +285,17 @@ export class ChipOSSoloArtifactEditorGroupRegistry extends Disposable {
 		return undefined;
 	}
 
-	routeEditor(sourceGroupId: number, editor: EditorInput): string | undefined {
-		return this.reconcile(() => this.routeEditorInternal(sourceGroupId, editor));
+	routeEditor(sourceGroupId: number, editor: EditorInput, activate = true): string | undefined {
+		return this.reconcile(() => this.routeEditorInternal(sourceGroupId, editor, activate));
 	}
 
-	private routeEditorInternal(sourceGroupId: number, editor: EditorInput): string | undefined {
+	private routeEditorInternal(sourceGroupId: number, editor: EditorInput, activate: boolean): string | undefined {
 		const kind = this.getKind(editor);
 		if (!kind) {
 			return undefined;
 		}
 
-		const targetGroup = this.ensureGroup(kind);
+		const targetGroup = this.ensureGroup(kind, activate);
 		const sourceGroup = this.editorGroupsService.mainPart.getGroup(sourceGroupId)
 			?? this.editorGroupsService.mainPart.groups.find(group => group.contains(editor));
 		if (sourceGroup?.contains(editor) && sourceGroup.id !== targetGroup.id) {
@@ -282,8 +312,10 @@ export class ChipOSSoloArtifactEditorGroupRegistry extends Disposable {
 		}
 		if (targetGroup.contains(editor)) {
 			targetGroup.pinEditor(editor);
-			this.editorGroupsService.mainPart.activateGroup(targetGroup);
-			this.editorGroupsService.mainPart.arrangeGroups(GroupsArrangement.MAXIMIZE, targetGroup);
+			if (activate) {
+				this.editorGroupsService.mainPart.activateGroup(targetGroup);
+				this.editorGroupsService.mainPart.arrangeGroups(GroupsArrangement.MAXIMIZE, targetGroup);
+			}
 			this._onDidRouteEditor.fire({ editor, kind });
 		}
 		return kind;
@@ -294,6 +326,7 @@ export class ChipOSSoloArtifactEditorGroupRegistry extends Disposable {
 	}
 
 	private releaseInternal(kind: string, preserveFocus: boolean): boolean {
+		this.restoreOriginalEditorPlacements(kind);
 		const group = this.getGroup(kind);
 		if (!group) {
 			this.groups.delete(kind);
@@ -302,7 +335,7 @@ export class ChipOSSoloArtifactEditorGroupRegistry extends Disposable {
 
 		const mainPart = this.editorGroupsService.mainPart;
 		if (!this.createdGroupIds.has(group.id)) {
-			group.lock(false);
+			group.lock(this.originalGroupLockStates.get(group.id) ?? false);
 			this.groups.delete(kind);
 			if (!preserveFocus) {
 				mainPart.activateGroup(group);
@@ -342,8 +375,78 @@ export class ChipOSSoloArtifactEditorGroupRegistry extends Disposable {
 	}
 
 	releaseAll(preserveFocus: boolean): void {
-		for (const kind of [...this.groups.keys()].reverse()) {
-			this.release(kind, preserveFocus);
+		try {
+			for (const kind of [...this.groups.keys()].reverse()) {
+				this.release(kind, preserveFocus);
+			}
+		} finally {
+			for (const [groupId, wasLocked] of this.originalGroupLockStates) {
+				this.editorGroupsService.mainPart.getGroup(groupId)?.lock(wasLocked);
+			}
+			this.originalGroupLockStates.clear();
+			this.originalEditorPlacements.clear();
+			this.projectionPartOptions?.dispose();
+			this.projectionPartOptions = undefined;
+		}
+	}
+
+	private captureOriginalEditorPlacements(): void {
+		this.projectionPartOptions?.dispose();
+		// Regrouping can move the last input out of a group. Keep every original
+		// container alive until its inputs and lock state are restored on IDE exit.
+		this.projectionPartOptions = this.editorGroupsService.mainPart.enforcePartOptions({ closeEmptyGroups: false });
+		this.originalGroupLockStates.clear();
+		this.originalEditorPlacements.clear();
+		for (const group of this.editorGroupsService.mainPart.groups) {
+			this.originalGroupLockStates.set(group.id, group.isLocked);
+			group.lock(true);
+			group.editors.forEach((editor, index) => {
+				if (this.getKind(editor)) {
+					this.originalEditorPlacements.set(editor, {
+						active: group.activeEditor === editor,
+						groupId: group.id,
+						index,
+						pinned: group.isPinned(editor),
+						sticky: group.isSticky(editor),
+						transient: group.isTransient(editor),
+					});
+				}
+			});
+		}
+	}
+
+	private restoreOriginalEditorPlacements(kind: string): void {
+		const mainPart = this.editorGroupsService.mainPart;
+		const placements = [...this.originalEditorPlacements.entries()]
+			.filter(([editor]) => !editor.isDisposed() && this.getKind(editor) === kind)
+			.sort(([, first], [, second]) => first.groupId - second.groupId || first.index - second.index);
+
+		for (const [editor, placement] of placements) {
+			const target = mainPart.getGroup(placement.groupId);
+			const source = mainPart.groups.find(candidate => candidate.contains(editor));
+			if (!target || !source) {
+				continue;
+			}
+			if (source.id === target.id && source.getIndexOfEditor(editor) === placement.index
+				&& source.isPinned(editor) === placement.pinned
+				&& source.isSticky(editor) === placement.sticky
+				&& source.isTransient(editor) === placement.transient) {
+				continue;
+			}
+
+			const protection = this.getAdapter(kind).protectDuringMove(editor);
+			try {
+				source.moveEditor(editor, target, {
+					index: placement.index,
+					inactive: !placement.active,
+					pinned: placement.pinned,
+					preserveFocus: true,
+					sticky: placement.sticky,
+					transient: placement.transient,
+				});
+			} finally {
+				protection.dispose();
+			}
 		}
 	}
 

@@ -13,14 +13,22 @@ html.chipos-ide-panel-target-hidden .monaco-workbench .part.panel {
 	display: none !important;
 }
 
-/* The SOLO shell owns its own Trae-style tool tabs. Hide the native editor
- * tab strip only for the shell editor itself; type-marked Artifact groups keep
- * their native tabs so same-kind Browser/File inputs can stack normally. */
+/* Artifact projects use one shared Editor-style tab row in the Webview chrome.
+ * Hide the duplicate native title for the selected, maximized Artifact group;
+ * the EditorPart continues to own and render the actual input below it. */
 html.chipos-solo-mode .monaco-workbench .part.editor .editor-group-container:has(> .title .tab.active[aria-label="Chip OS Solo"]) > .title {
 	display: none;
 }
 
 html.chipos-solo-mode .monaco-workbench .part.editor .editor-group-container:has(> .title .tab.active[aria-label="Chip OS Solo"]) > .editor-container {
+	height: 100% !important;
+}
+
+html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-editor-visible .monaco-workbench .part.editor .editor-group-container > .title {
+	display: none !important;
+}
+
+html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-editor-visible .monaco-workbench .part.editor .editor-group-container > .editor-container {
 	height: 100% !important;
 }
 

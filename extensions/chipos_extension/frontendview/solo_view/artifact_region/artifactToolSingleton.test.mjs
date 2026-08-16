@@ -31,6 +31,10 @@ class FakeClassList {
 			this.#values.add(name);
 		}
 	}
+
+	contains(name) {
+		return this.#values.has(name);
+	}
 }
 
 class FakeElement {
@@ -40,6 +44,7 @@ class FakeElement {
 		this.classList = new FakeClassList();
 		this.dataset = {};
 		this.listeners = new Map();
+		this.attributes = new Map();
 		this.style = {};
 		this.textContent = '';
 	}
@@ -64,7 +69,9 @@ class FakeElement {
 		this.children = children;
 	}
 
-	setAttribute() { }
+	setAttribute(name, value) {
+		this.attributes.set(name, String(value));
+	}
 }
 
 function createHarness() {
@@ -74,6 +81,7 @@ function createHarness() {
 		'soloArtifactCollapse',
 		'soloArtifactEditorCompanionActions',
 		'soloArtifactMain',
+		'soloArtifactNewToolItem',
 		'soloArtifactOutputCount',
 		'soloArtifactOutputItems',
 		'soloArtifactRegion',
@@ -115,7 +123,7 @@ function createHarness() {
 		layout,
 	});
 	region.initialize();
-	return { choices, elements, messages };
+	return { choices, elements, handlers, messages };
 }
 
 test('Artifact Tool types are singleton containers and remain absent from Add Tool', () => {
@@ -139,4 +147,103 @@ test('Artifact Tool types are singleton containers and remain absent from Add To
 			tabCount: 1,
 		});
 	}
+});
+
+test('switching native tools keeps one continuous viewport without a pre-hide layout', () => {
+	const { choices, messages } = createHarness();
+	messages.length = 0;
+
+	choices[2].click();
+	choices[1].click();
+
+	assert.deepStrictEqual({
+		layouts: messages.filter(message => message.type === 'soloArtifactLayout').map(message => message.payload.visible),
+		tools: messages.filter(message => message.type === 'soloArtifactTool').map(message => `${message.payload.kind}:${message.payload.action}`),
+	}, {
+		layouts: [true],
+		tools: ['browser:new', 'terminal:new'],
+	});
+});
+
+test('closing the active tool activates its neighbor before releasing the old container', () => {
+	const { choices, elements, messages } = createHarness();
+	choices[2].click();
+	choices[1].click();
+	messages.length = 0;
+
+	const [browserShell] = elements.get('soloArtifactToolTabs').children;
+	browserShell.children[0].click();
+	messages.length = 0;
+	browserShell.children[1].click();
+
+	assert.deepStrictEqual(
+		messages.filter(message => message.type === 'soloArtifactTool').map(message => `${message.payload.kind}:${message.payload.action}`),
+		['terminal:activate', 'browser:close'],
+	);
+});
+
+test('preview item tabs share registered new and close actions', () => {
+	const { choices, elements, handlers, messages } = createHarness();
+	choices[2].click();
+	handlers.get('soloArtifactToolState')?.({
+		activeKind: 'browser',
+		groups: [{
+			activeItemId: 'browser:second',
+			items: [
+				{ id: 'browser:first', label: 'First page' },
+				{ id: 'browser:second', label: 'Second page' },
+			],
+			kind: 'browser',
+			supportsCloseItem: true,
+			supportsNewItem: true,
+		}],
+		replaceEditorGroups: true,
+	});
+	messages.length = 0;
+
+	elements.get('soloArtifactNewToolItem').click();
+	const firstItemShell = elements.get('soloArtifactToolItemTabs').children[0];
+	firstItemShell.children[1].click();
+
+	assert.deepStrictEqual({
+		activeSelected: elements.get('soloArtifactToolItemTabs').children[1].children[0].attributes.get('aria-selected'),
+		newHidden: elements.get('soloArtifactNewToolItem').classList.contains('hidden'),
+		tools: messages.filter(message => message.type === 'soloArtifactTool').map(message => message.payload),
+	}, {
+		activeSelected: 'true',
+		newHidden: false,
+		tools: [
+			{ action: 'new', kind: 'browser' },
+			{ action: 'closeItem', item: 'browser:first', kind: 'browser' },
+		],
+	});
+});
+
+test('preview item controls follow adapter capabilities from tool state', () => {
+	const { choices, elements, handlers, messages } = createHarness();
+	choices[2].click();
+	handlers.get('soloArtifactToolState')?.({
+		activeKind: 'browser',
+		groups: [{
+			activeItemId: 'browser:only',
+			items: [{ id: 'browser:only', label: 'Only page' }],
+			kind: 'browser',
+			supportsCloseItem: false,
+			supportsNewItem: false,
+		}],
+		replaceEditorGroups: true,
+	});
+	messages.length = 0;
+
+	elements.get('soloArtifactNewToolItem').click();
+
+	assert.deepStrictEqual({
+		closeControlCount: elements.get('soloArtifactToolItemTabs').children[0].children.length,
+		newHidden: elements.get('soloArtifactNewToolItem').classList.contains('hidden'),
+		toolMessages: messages.filter(message => message.type === 'soloArtifactTool'),
+	}, {
+		closeControlCount: 1,
+		newHidden: true,
+		toolMessages: [],
+	});
 });

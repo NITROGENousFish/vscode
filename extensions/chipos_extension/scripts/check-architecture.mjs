@@ -4,13 +4,17 @@ import { fileURLToPath } from 'node:url';
 
 const extensionRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = relativePath => readFile(path.join(extensionRoot, relativePath), 'utf8');
-const [manifestText, terminology, html, css, frontendBundle, backendBundle] = await Promise.all([
+const readRepo = relativePath => readFile(path.resolve(extensionRoot, '..', '..', relativePath), 'utf8');
+const [manifestText, terminology, html, css, frontendBundle, backendBundle, workbenchContribution, editorGroupRegistry, partRegistry] = await Promise.all([
 	read('package.json'),
 	read('docs/solo-page-terminology.md'),
 	read('dist/webview/media/chat.html'),
 	read('dist/webview/media/chat.css'),
 	read('dist/webview/media/chat.js'),
 	read('dist/extension.js'),
+	readRepo('src/vs/workbench/contrib/chat/electron-browser/agentSessions/chipOSSoloWorkbenchContribution.ts'),
+	readRepo('src/vs/workbench/contrib/chat/electron-browser/agentSessions/chipOSSoloArtifactEditorGroups.ts'),
+	readRepo('src/vs/workbench/contrib/chat/electron-browser/agentSessions/chipOSSoloArtifactPartRegistry.ts'),
 ]);
 const manifest = JSON.parse(manifestText);
 
@@ -34,7 +38,7 @@ for (const regionName of ['History', 'Conversation', 'Artifact']) {
 assert(html.includes('id="soloConversationExitToIde"'), 'Conversation Bar is missing soloConversationExitToIde.');
 assert(html.includes('id="soloConversationExitToIde" class="solo-bar-action solo-surface-mode-switcher" type="button" role="switch" aria-checked="true"'), 'Solo Surface mode control must expose the active SOLO switch state.');
 assert(html.includes('id="soloConversationTitleActions"'), 'Conversation Bar is missing the shared title actions.');
-for (const artifactBarPart of ['soloArtifactToolTabs', 'soloArtifactAddTool', 'soloArtifactActiveToolBar', 'soloArtifactToolItemTabs', 'soloArtifactEditorCompanionActions', 'soloArtifactCollapse']) {
+for (const artifactBarPart of ['soloArtifactToolTabs', 'soloArtifactAddTool', 'soloArtifactActiveToolBar', 'soloArtifactToolItemTabs', 'soloArtifactNewToolItem', 'soloArtifactEditorCompanionActions', 'soloArtifactCollapse']) {
 	assert(html.includes(`id="${artifactBarPart}"`), `Artifact Bar is missing ${artifactBarPart}.`);
 }
 assert(html.includes('<strong>Artifact</strong>'), 'Artifact Bar must keep the fixed Artifact title.');
@@ -68,7 +72,12 @@ assert(frontendBundle.includes('solo-artifact-has-active-tool-bar'), 'Artifact m
 assert(frontendBundle.includes('kind === "files" ? "activate" : "new"'), 'Editor must open the default Workbench state without forcing Quick Open.');
 assert(frontendBundle.includes('toolGroups.has(kind)') && frontendBundle.includes('activateTool(kind)'), 'Artifact Tool types must activate their singleton container instead of creating duplicates.');
 assert(frontendBundle.includes('openKinds: Array.from(toolGroups.keys())'), 'Add Tool must report open singleton containers for menu filtering.');
+assert(frontendBundle.includes('closeItem') && frontendBundle.includes('supportsNewItem'), 'Preview Tool Item Tabs must expose registered new and close actions.');
 assert(backendBundle.includes('openKinds: Array.from(new Set(openKinds))'), 'The backend must relay a validated, deduplicated Add Tool state.');
+assert(workbenchContribution.includes("kind: 'terminal'") && workbenchContribution.includes('soloArtifactParts.register'), 'Terminal must register its shared Workbench Part projection.');
+assert(partRegistry.includes('shouldRestorePartVisible') && partRegistry.includes('revealInIdeAfterUse'), 'Workbench Part projections must preserve SOLO-created native content in IDE.');
+assert(editorGroupRegistry.includes('originalEditorPlacements') && editorGroupRegistry.includes('restoreOriginalEditorPlacements'), 'Editor-backed Artifact tools must restore their original IDE group placement.');
+assert(editorGroupRegistry.includes('enforcePartOptions({ closeEmptyGroups: false })'), 'SOLO grouping must retain empty original IDE groups until their editors are restored.');
 for (const geometryField of ['conversationBounds', 'conversationWidth', 'viewportHeight', 'viewportWidth', '--solo-conversation-width', '--solo-viewport-width']) {
 	assert(frontendBundle.includes(geometryField), `Frontend bundle is missing transition geometry field ${geometryField}.`);
 }

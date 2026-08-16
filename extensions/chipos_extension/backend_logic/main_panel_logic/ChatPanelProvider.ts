@@ -667,8 +667,8 @@ export class ChatPanelProvider implements vscode.WebviewViewProvider {
           console.warn(`[ChipOS] Ignoring unknown SOLO tool kind '${kind}'`);
           break;
         }
-        const action = data.action === 'new' || data.action === 'close' ? data.action : 'activate';
-        const options: { action: 'new' | 'activate' | 'close'; item?: unknown; kind: SoloArtifactToolKind } = {
+        const action = data.action === 'new' || data.action === 'close' || data.action === 'closeItem' ? data.action : 'activate';
+        const options: { action: 'new' | 'activate' | 'close' | 'closeItem'; item?: unknown; kind: SoloArtifactToolKind } = {
           action,
           kind,
         };
