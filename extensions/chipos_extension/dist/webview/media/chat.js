@@ -7225,9 +7225,6 @@ ${content}</tr>
       }
       const previousKind = activeToolKind;
       activeToolKind = kind;
-      if (kind === "terminal") {
-        nativeBottomPanelVisible = true;
-      }
       if (selectedItemId != null && group.items.has(String(selectedItemId))) {
         group.activeItemId = String(selectedItemId);
       }
@@ -7237,16 +7234,17 @@ ${content}</tr>
       }
     }
     function createTool(kind) {
+      if (toolGroups.has(kind)) {
+        activateTool(kind);
+        return;
+      }
       if (!ensureGroup(kind)) {
         return;
       }
       const previousKind = activeToolKind;
       activeToolKind = kind;
-      if (kind === "terminal") {
-        nativeBottomPanelVisible = true;
-      }
       renderToolState();
-      sendTool(kind, "new", void 0, previousKind);
+      sendTool(kind, kind === "files" ? "activate" : "new", void 0, previousKind);
     }
     function closeTool(kind) {
       const group = toolGroups.get(kind);
@@ -7283,7 +7281,6 @@ ${content}</tr>
     function renderToolState() {
       const toolTabs = document.getElementById("soloArtifactToolTabs");
       const toolItemTabs = document.getElementById("soloArtifactToolItemTabs");
-      const barSubtitle = document.getElementById("soloArtifactBarSubtitle");
       const editorCompanionActions = document.getElementById("soloArtifactEditorCompanionActions");
       if (!toolTabs || !toolItemTabs) {
         return;
@@ -7328,9 +7325,7 @@ ${content}</tr>
         return button;
       }));
       document.body.classList.toggle("solo-artifact-has-tool", !!activeGroup);
-      if (barSubtitle) {
-        barSubtitle.textContent = activeGroup ? activeGroup.label : "\u9009\u62E9\u4E00\u4E2A\u5DE5\u5177";
-      }
+      document.body.classList.toggle("solo-artifact-has-active-tool-bar", activeItems.length > 0 || activeToolKind === "files");
       editorCompanionActions?.classList.toggle("hidden", activeToolKind !== "files");
       const bottomPanelButton = document.getElementById("soloArtifactToggleBottomPanel");
       bottomPanelButton?.setAttribute("aria-pressed", String(nativeBottomPanelVisible));
@@ -7348,6 +7343,18 @@ ${content}</tr>
         return;
       }
       const groups = Array.isArray(data.groups) ? data.groups : data.kind ? [data] : [];
+      if (data.replaceEditorGroups === true) {
+        const incomingKinds = new Set(groups.map((group) => group?.kind));
+        for (const kind of ["files", "browser"]) {
+          if (!incomingKinds.has(kind)) {
+            toolGroups.delete(kind);
+          }
+        }
+        if (!toolGroups.has(activeToolKind)) {
+          const remainingKinds = Array.from(toolGroups.keys());
+          activeToolKind = remainingKinds[remainingKinds.length - 1] || "";
+        }
+      }
       for (const incoming of groups) {
         const group = ensureGroup(incoming?.kind);
         if (!group) {
@@ -7434,43 +7441,17 @@ ${content}</tr>
       }
       renderToolState();
     }
-    function showToolMenu() {
+    function requestToolMenu() {
       const button = document.getElementById("soloArtifactAddTool");
       if (!button) {
         return;
       }
-      const existing = document.querySelector(".solo-artifact-tool-menu");
-      if (existing) {
-        existing.remove();
-        return;
-      }
       const rect = button.getBoundingClientRect();
-      const menu = document.createElement("div");
-      menu.className = "solo-artifact-tool-menu";
-      menu.setAttribute("role", "menu");
-      for (const kind of Object.keys(TOOL_DEFINITIONS)) {
-        const item = document.createElement("button");
-        item.type = "button";
-        item.className = "solo-artifact-tool-menu-item";
-        item.setAttribute("role", "menuitem");
-        item.textContent = TOOL_DEFINITIONS[kind].label;
-        item.addEventListener("click", () => {
-          menu.remove();
-          createTool(kind);
-        });
-        menu.append(item);
-      }
-      menu.style.top = `${Math.round(rect.bottom + 4)}px`;
-      menu.style.right = `${Math.max(8, Math.round(window.innerWidth - rect.right))}px`;
-      document.body.append(menu);
-      menu.querySelector("button")?.focus();
-      const dismiss = (event) => {
-        if (!menu.contains(event.target) && event.target !== button) {
-          menu.remove();
-          document.removeEventListener("pointerdown", dismiss, true);
-        }
-      };
-      setTimeout(() => document.addEventListener("pointerdown", dismiss, true));
+      host2.send("soloArtifactToolMenu", {
+        openKinds: Array.from(toolGroups.keys()),
+        x: Math.round(rect.right),
+        y: Math.round(rect.bottom + 4)
+      });
     }
     function initialize() {
       layout2.configure({
@@ -7481,7 +7462,7 @@ ${content}</tr>
       document.getElementById("soloArtifactRestore")?.addEventListener("click", () => void layout2.toggle("artifact", true));
       document.getElementById("soloArtifactAddTool")?.addEventListener("click", (event) => {
         event.stopPropagation();
-        showToolMenu();
+        requestToolMenu();
       });
       document.getElementById("soloArtifactToggleBottomPanel")?.addEventListener("click", () => toggleNativeCompanion("bottomPanel"));
       document.getElementById("soloArtifactToggleRightSideBar")?.addEventListener("click", () => toggleNativeCompanion("rightSideBar"));
@@ -7489,6 +7470,18 @@ ${content}</tr>
         button.addEventListener("click", () => createTool(button.dataset.soloArtifactCreateTool));
       }
       bus2.on("toggleArtifact", () => void layout2.toggle("artifact"));
+      bus2.on("soloArtifactToolMenuSelection", (message) => {
+        const data = message?.data ?? message;
+        if (TOOL_DEFINITIONS[data?.kind]) {
+          createTool(data.kind);
+        }
+      });
+      bus2.on("toggleSoloArtifactCompanion", (message) => {
+        const data = message?.data ?? message;
+        if (activeToolKind === "files" && (data?.companion === "bottomPanel" || data?.companion === "rightSideBar")) {
+          toggleNativeCompanion(data.companion);
+        }
+      });
       bus2.on("soloArtifactToolState", (message) => applyToolState(message?.data ?? message));
       bus2.on("fileChanges", handleFileChanges);
       for (const eventName of ["simReport", "coverageReport", "lintReport", "taskSummary", "specReview"]) {
@@ -8183,6 +8176,7 @@ ${content}</tr>
   function createSurfaceTransition({ layout: layout2, prepareSolo }) {
     let activeAnimations = [];
     let activeTransition;
+    let dockingBounds;
     let preparedFrames = [];
     function element(id) {
       return document.getElementById(id);
@@ -8200,12 +8194,33 @@ ${content}</tr>
       }
       preparedFrames = [];
     }
+    function clearDockingBridge() {
+      dockingBounds = void 0;
+      document.body.classList.remove("chipos-surface-docking");
+      for (const property of [
+        "--chipos-surface-dock-height",
+        "--chipos-surface-dock-left",
+        "--chipos-surface-dock-top",
+        "--chipos-surface-dock-width"
+      ]) {
+        document.body.style.removeProperty(property);
+      }
+    }
     function cancel() {
       cancelAnimations();
       clearFrameStyles();
+      clearDockingBridge();
       activeTransition = void 0;
       document.body.classList.remove("chipos-surface-transitioning");
     }
+    function releaseDockingBridgeIfReady() {
+      if (!dockingBounds || Math.abs(window.innerWidth - dockingBounds.width) > 1 || Math.abs(window.innerHeight - dockingBounds.height) > 1) {
+        return;
+      }
+      clearDockingBridge();
+      document.body.classList.remove("chipos-surface-transitioning");
+    }
+    window.addEventListener("resize", releaseDockingBridgeIfReady);
     function nextPaint() {
       return new Promise((resolve) => {
         requestAnimationFrame(() => requestAnimationFrame(resolve));
@@ -8299,8 +8314,23 @@ ${content}</tr>
       }
       cancelAnimations();
     }
-    function commit() {
-      cancel();
+    function commit(options2 = {}) {
+      const bounds = options2.mode === "ide" ? options2.conversationBounds : void 0;
+      const canBridgeDock = bounds && Number.isFinite(bounds.height) && bounds.height > 0 && Number.isFinite(bounds.left) && bounds.left >= 0 && Number.isFinite(bounds.top) && bounds.top >= 0 && Number.isFinite(bounds.width) && bounds.width > 0;
+      if (!canBridgeDock) {
+        cancel();
+        return;
+      }
+      cancelAnimations();
+      clearFrameStyles();
+      activeTransition = void 0;
+      dockingBounds = bounds;
+      document.body.style.setProperty("--chipos-surface-dock-height", `${bounds.height}px`);
+      document.body.style.setProperty("--chipos-surface-dock-left", `${bounds.left}px`);
+      document.body.style.setProperty("--chipos-surface-dock-top", `${bounds.top}px`);
+      document.body.style.setProperty("--chipos-surface-dock-width", `${bounds.width}px`);
+      document.body.classList.add("chipos-surface-docking");
+      requestAnimationFrame(releaseDockingBridgeIfReady);
     }
     return { animate, cancel, commit, prepare };
   }
@@ -8361,11 +8391,12 @@ ${content}</tr>
       });
     });
     bus2.on("surfaceModeCommit", (message) => {
-      transition.commit();
-      const solo = message?.data?.mode === "solo";
+      const options2 = transitionOptions(message);
+      transition.commit(options2);
+      const solo = options2.mode === "solo";
       setFinalMode(solo, {
-        conversationWidth: Number(message?.data?.conversationWidth || 0),
-        viewportWidth: Number(message?.data?.viewportWidth || 0)
+        conversationWidth: options2.conversationWidth,
+        viewportWidth: options2.viewportWidth
       });
       afterNextPaint(() => {
         host2.send("surfaceModeCommitComplete", { transitionId: String(message?.data?.transitionId || "") });

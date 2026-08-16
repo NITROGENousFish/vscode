@@ -8,6 +8,7 @@ const TRANSITION_EASING = 'cubic-bezier(0.2, 0, 0, 1)';
 export function createSurfaceTransition({ layout, prepareSolo }) {
 	let activeAnimations = [];
 	let activeTransition;
+	let dockingBounds;
 	let preparedFrames = [];
 
 	function element(id) {
@@ -29,12 +30,38 @@ export function createSurfaceTransition({ layout, prepareSolo }) {
 		preparedFrames = [];
 	}
 
+	function clearDockingBridge() {
+		dockingBounds = undefined;
+		document.body.classList.remove('chipos-surface-docking');
+		for (const property of [
+			'--chipos-surface-dock-height',
+			'--chipos-surface-dock-left',
+			'--chipos-surface-dock-top',
+			'--chipos-surface-dock-width',
+		]) {
+			document.body.style.removeProperty(property);
+		}
+	}
+
 	function cancel() {
 		cancelAnimations();
 		clearFrameStyles();
+		clearDockingBridge();
 		activeTransition = undefined;
 		document.body.classList.remove('chipos-surface-transitioning');
 	}
+
+	function releaseDockingBridgeIfReady() {
+		if (!dockingBounds
+			|| Math.abs(window.innerWidth - dockingBounds.width) > 1
+			|| Math.abs(window.innerHeight - dockingBounds.height) > 1) {
+			return;
+		}
+		clearDockingBridge();
+		document.body.classList.remove('chipos-surface-transitioning');
+	}
+
+	window.addEventListener('resize', releaseDockingBridgeIfReady);
 
 	function nextPaint() {
 		return new Promise(resolve => {
@@ -142,8 +169,28 @@ export function createSurfaceTransition({ layout, prepareSolo }) {
 		cancelAnimations();
 	}
 
-	function commit() {
-		cancel();
+	function commit(options = {}) {
+		const bounds = options.mode === 'ide' ? options.conversationBounds : undefined;
+		const canBridgeDock = bounds
+			&& Number.isFinite(bounds.height) && bounds.height > 0
+			&& Number.isFinite(bounds.left) && bounds.left >= 0
+			&& Number.isFinite(bounds.top) && bounds.top >= 0
+			&& Number.isFinite(bounds.width) && bounds.width > 0;
+		if (!canBridgeDock) {
+			cancel();
+			return;
+		}
+
+		cancelAnimations();
+		clearFrameStyles();
+		activeTransition = undefined;
+		dockingBounds = bounds;
+		document.body.style.setProperty('--chipos-surface-dock-height', `${bounds.height}px`);
+		document.body.style.setProperty('--chipos-surface-dock-left', `${bounds.left}px`);
+		document.body.style.setProperty('--chipos-surface-dock-top', `${bounds.top}px`);
+		document.body.style.setProperty('--chipos-surface-dock-width', `${bounds.width}px`);
+		document.body.classList.add('chipos-surface-docking');
+		requestAnimationFrame(releaseDockingBridgeIfReady);
 	}
 
 	return { animate, cancel, commit, prepare };

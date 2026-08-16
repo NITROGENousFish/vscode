@@ -14,8 +14,8 @@ html.chipos-ide-panel-target-hidden .monaco-workbench .part.panel {
 }
 
 /* The SOLO shell owns its own Trae-style tool tabs. Hide the native editor
- * tab strip only while that shell is active; opening a file, terminal or
- * browser restores native tabs automatically so previews remain manageable. */
+ * tab strip only for the shell editor itself; type-marked Artifact groups keep
+ * their native tabs so same-kind Browser/File inputs can stack normally. */
 html.chipos-solo-mode .monaco-workbench .part.editor .editor-group-container:has(> .title .tab.active[aria-label="Chip OS Solo"]) > .title {
 	display: none;
 }
@@ -34,12 +34,12 @@ html.chipos-solo-mode .monaco-workbench .part.editor {
 
 /* SOLO tools reuse native Workbench parts only inside Artifact Main. The
  * Artifact Bar owns tool tabs and the optional bottom/right expansion actions;
- * global title and status bars never become part of the SOLO page. */
-html.chipos-solo-mode.chipos-solo-artifact-tool-visible .monaco-workbench .part.editor {
+ * Editor alone embeds the native status bar in its tool viewport. */
+html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-editor-visible .monaco-workbench .part.editor {
 	position: fixed !important;
 	top: var(--chipos-solo-artifact-bar-height, 0px) !important;
 	right: var(--chipos-solo-artifact-side-bar-width, 0px) !important;
-	bottom: var(--chipos-solo-artifact-bottom-panel-height, 0px) !important;
+	bottom: calc(var(--chipos-solo-artifact-bottom-panel-height, 0px) + var(--chipos-solo-artifact-status-bar-height, 0px)) !important;
 	left: auto !important;
 	width: calc(var(--chipos-solo-artifact-width, 360px) - var(--chipos-solo-artifact-side-bar-width, 0px)) !important;
 	height: auto !important;
@@ -51,11 +51,17 @@ html.chipos-solo-mode.chipos-solo-artifact-tool-visible .monaco-workbench .part.
 	border-left: 1px solid var(--vscode-editorGroup-border);
 }
 
+/* Browser is a pure page viewport in Artifact. Keep its tab close buttons and
+ * in-page navigation toolbar, but remove generic editor split/more actions. */
+html.chipos-solo-mode.chipos-solo-artifact-browser-visible .monaco-workbench .part.editor .editor-group-container > .title .editor-actions {
+	display: none !important;
+}
+
 html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-side-bar-visible .monaco-workbench .part.sidebar {
 	position: fixed !important;
 	top: var(--chipos-solo-artifact-bar-height, 0px) !important;
 	right: 0 !important;
-	bottom: 0 !important;
+	bottom: var(--chipos-solo-artifact-status-bar-height, 0px) !important;
 	left: auto !important;
 	width: var(--chipos-solo-artifact-side-bar-width, 240px) !important;
 	height: auto !important;
@@ -70,7 +76,7 @@ html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-bot
 	position: fixed !important;
 	top: auto !important;
 	right: var(--chipos-solo-artifact-side-bar-width, 0px) !important;
-	bottom: 0 !important;
+	bottom: var(--chipos-solo-artifact-status-bar-height, 0px) !important;
 	left: auto !important;
 	width: calc(var(--chipos-solo-artifact-width, 360px) - var(--chipos-solo-artifact-side-bar-width, 0px)) !important;
 	height: var(--chipos-solo-artifact-bottom-panel-height, 260px) !important;
@@ -90,8 +96,45 @@ html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-ter
 }
 
 html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-terminal-visible .monaco-workbench .part.panel {
+	display: flex !important;
+	flex-direction: column;
 	top: var(--chipos-solo-artifact-bar-height, 0px) !important;
 	height: auto !important;
+}
+
+/* The Workbench grid still owns the Panel's IDE dimensions. Once the Panel is
+ * hosted by Terminal Artifact, make its own content box follow the fixed
+ * Artifact viewport; the contribution relayouts the active terminal against
+ * this box so xterm also recalculates its rows and columns. */
+html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-terminal-visible .monaco-workbench .part.panel > .title {
+	flex: 0 0 auto;
+	width: 100% !important;
+}
+
+html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-terminal-visible .monaco-workbench .part.panel > .content {
+	flex: 1 1 auto;
+	width: 100% !important;
+	height: auto !important;
+	min-height: 0;
+}
+
+/* Files retains its native status context inside Artifact Main. Browser is a
+ * pure page viewport and Terminal is panel-only, without mutating the IDE
+ * preference for either tool. */
+html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-editor-visible:not(.chipos-solo-artifact-browser-visible) .monaco-workbench .part.statusbar {
+	position: fixed !important;
+	top: auto !important;
+	right: 0 !important;
+	bottom: 0 !important;
+	left: auto !important;
+	box-sizing: border-box;
+	width: var(--chipos-solo-artifact-width, 360px) !important;
+	height: var(--chipos-solo-artifact-status-bar-height, 22px) !important;
+	transform: none !important;
+	visibility: visible !important;
+	pointer-events: auto !important;
+	z-index: 7;
+	border-left: 1px solid var(--vscode-editorGroup-border);
 }
 
 html.chipos-solo-mode.chipos-solo-artifact-tool-visible .monaco-workbench .part.activitybar {

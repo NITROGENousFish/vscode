@@ -136,7 +136,6 @@ body.chipos-solo .solo-title-bar {
   font-weight: var(--vscode-fontWeight-semiBold, 600);
 }
 
-.solo-region-heading span,
 .solo-history-empty,
 .solo-artifact-output-empty,
 .solo-artifact-tool-chooser > span {
@@ -409,27 +408,9 @@ body.chipos-solo.solo-artifact-collapsed:not(.solo-artifact-auto-collapsed) .sol
 	flex-direction: column;
 	width: 100%;
 	min-width: 0;
-	border-bottom: var(--vscode-strokeThickness, 1px) solid var(--vscode-panel-border);
 	background: var(--vscode-sideBar-background, var(--vscode-editor-background));
 }
 
-.solo-artifact-tool-add-wrap { position: relative; }
-
-.solo-artifact-tool-menu {
-  position: fixed;
-  z-index: 20;
-  display: flex;
-  flex-direction: column;
-  min-width: 128px;
-  padding: 4px;
-  border: var(--vscode-strokeThickness, 1px) solid var(--vscode-menu-border, var(--vscode-panel-border));
-  border-radius: var(--vscode-cornerRadius-large, 8px);
-  color: var(--vscode-menu-foreground, var(--vscode-foreground));
-  background: var(--vscode-menu-background, var(--vscode-editorWidget-background));
-  box-shadow: 0 4px 14px var(--vscode-widget-shadow, rgba(0, 0, 0, 0.35));
-}
-
-.solo-artifact-tool-menu-item,
 .solo-artifact-tool-choice {
   min-height: 28px;
   padding: 4px 10px;
@@ -442,8 +423,6 @@ body.chipos-solo.solo-artifact-collapsed:not(.solo-artifact-auto-collapsed) .sol
   cursor: pointer;
 }
 
-.solo-artifact-tool-menu-item:hover,
-.solo-artifact-tool-menu-item:focus-visible,
 .solo-artifact-tool-choice:hover,
 .solo-artifact-tool-choice:focus-visible {
   color: var(--vscode-menu-selectionForeground, var(--vscode-list-activeSelectionForeground));
@@ -465,8 +444,12 @@ body.chipos-solo.solo-artifact-collapsed:not(.solo-artifact-auto-collapsed) .sol
 .solo-artifact-tool-item-tabs::-webkit-scrollbar { display: none; }
 
 .solo-artifact-tool-tabs {
-  min-height: 34px;
+	box-sizing: border-box;
+	flex: 0 0 var(--solo-title-bar-height, 35px);
+	height: var(--solo-title-bar-height, 35px);
+	min-height: 0;
   padding: 0 6px;
+	border-bottom: var(--vscode-strokeThickness, 1px) solid var(--vscode-panel-border);
   gap: 2px;
 }
 
@@ -477,7 +460,7 @@ body.chipos-solo.solo-artifact-collapsed:not(.solo-artifact-auto-collapsed) .sol
   align-items: center;
   flex: 0 0 auto;
   max-width: 180px;
-  height: 32px;
+  height: 100%;
   border-radius: var(--vscode-cornerRadius-small, 4px);
 }
 
@@ -486,7 +469,7 @@ body.chipos-solo.solo-artifact-collapsed:not(.solo-artifact-auto-collapsed) .sol
 .solo-artifact-tool-tab {
   position: relative;
   min-width: 0;
-  height: 32px;
+  height: 100%;
   padding: 0 4px 0 8px;
   border: 0;
   color: var(--vscode-descriptionForeground);
@@ -543,14 +526,16 @@ body.chipos-solo.solo-artifact-collapsed:not(.solo-artifact-auto-collapsed) .sol
 
 .solo-artifact-active-tool-bar {
   display: none;
+	box-sizing: border-box;
   align-items: center;
   min-width: 0;
   min-height: 32px;
   padding: 0 6px 4px 8px;
+	border-bottom: var(--vscode-strokeThickness, 1px) solid var(--vscode-panel-border);
   gap: 6px;
 }
 
-body.solo-artifact-has-tool .solo-artifact-active-tool-bar {
+body.solo-artifact-has-active-tool-bar .solo-artifact-active-tool-bar {
   display: flex;
 }
 

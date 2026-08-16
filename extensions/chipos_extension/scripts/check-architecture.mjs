@@ -37,6 +37,8 @@ assert(html.includes('id="soloConversationTitleActions"'), 'Conversation Bar is 
 for (const artifactBarPart of ['soloArtifactToolTabs', 'soloArtifactAddTool', 'soloArtifactActiveToolBar', 'soloArtifactToolItemTabs', 'soloArtifactEditorCompanionActions', 'soloArtifactCollapse']) {
 	assert(html.includes(`id="${artifactBarPart}"`), `Artifact Bar is missing ${artifactBarPart}.`);
 }
+assert(html.includes('<strong>Artifact</strong>'), 'Artifact Bar must keep the fixed Artifact title.');
+assert(!html.includes('id="soloArtifactBarSubtitle"'), 'Artifact Bar must not duplicate the active tool name beneath its title.');
 for (const artifactMainPart of ['soloArtifactToolChooser', 'soloArtifactOutputs']) {
 	assert(html.includes(`id="${artifactMainPart}"`), `Artifact Main is missing ${artifactMainPart}.`);
 }
@@ -54,6 +56,19 @@ assert(missingSoloIds.length === 0, `Frontend references missing Solo ids: ${mis
 for (const eventName of ['surfaceModePrepare', 'surfaceModePrepared', 'surfaceModeAnimate', 'surfaceModeAnimationComplete', 'surfaceModeCommit', 'surfaceModeCommitComplete', 'toggleHistory', 'toggleArtifact', 'soloArtifactLayout']) {
 	assert(frontendBundle.includes(eventName), `Frontend bundle is missing ${eventName}.`);
 }
+for (const eventName of ['soloArtifactToolMenu', 'soloArtifactToolMenuSelection', 'toggleSoloArtifactCompanion']) {
+	assert(frontendBundle.includes(eventName), `Frontend bundle is missing ${eventName}.`);
+	assert(backendBundle.includes(eventName), `Backend bundle is missing ${eventName}.`);
+}
+assert(backendBundle.includes('soloArtifactEditorGroupState'), 'Backend bundle is missing the editor-group state bridge.');
+assert(frontendBundle.includes('soloArtifactToolState'), 'Frontend bundle is missing the editor-group state projection.');
+assert(!css.includes('.solo-artifact-tool-menu {'), 'Add Tool must use the Workbench overlay instead of a Webview-local menu.');
+assert(css.includes('flex: 0 0 var(--solo-title-bar-height, 35px);'), 'Artifact Tool Tabs must share the top Title Bar height.');
+assert(frontendBundle.includes('solo-artifact-has-active-tool-bar'), 'Artifact must suppress an empty Active Tool Bar.');
+assert(frontendBundle.includes('kind === "files" ? "activate" : "new"'), 'Editor must open the default Workbench state without forcing Quick Open.');
+assert(frontendBundle.includes('toolGroups.has(kind)') && frontendBundle.includes('activateTool(kind)'), 'Artifact Tool types must activate their singleton container instead of creating duplicates.');
+assert(frontendBundle.includes('openKinds: Array.from(toolGroups.keys())'), 'Add Tool must report open singleton containers for menu filtering.');
+assert(backendBundle.includes('openKinds: Array.from(new Set(openKinds))'), 'The backend must relay a validated, deduplicated Add Tool state.');
 for (const geometryField of ['conversationBounds', 'conversationWidth', 'viewportHeight', 'viewportWidth', '--solo-conversation-width', '--solo-viewport-width']) {
 	assert(frontendBundle.includes(geometryField), `Frontend bundle is missing transition geometry field ${geometryField}.`);
 }

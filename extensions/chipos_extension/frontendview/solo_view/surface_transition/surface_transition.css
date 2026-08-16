@@ -13,3 +13,14 @@ body.chipos-surface-transitioning .solo-region-sash,
 body.chipos-surface-transitioning .solo-region-restore {
 	will-change: clip-path, transform;
 }
+
+/* Commit the IDE presentation at its final auxiliary-bar size while the
+ * Webview is still viewport-sized. When the host docks on the next phase,
+ * min() resolves the same Surface to 0,0 without a second content reflow. */
+body.chipos-surface-docking .solo-surface {
+	position: fixed;
+	top: min(var(--chipos-surface-dock-top), max(0px, calc(100vh - var(--chipos-surface-dock-height))));
+	left: min(var(--chipos-surface-dock-left), max(0px, calc(100vw - var(--chipos-surface-dock-width))));
+	width: min(var(--chipos-surface-dock-width), 100vw);
+	height: min(var(--chipos-surface-dock-height), 100vh);
+}

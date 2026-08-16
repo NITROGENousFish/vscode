@@ -140,9 +140,6 @@ export function createArtifactRegion({ bus, host, layout }) {
 		}
 		const previousKind = activeToolKind;
 		activeToolKind = kind;
-		if (kind === 'terminal') {
-			nativeBottomPanelVisible = true;
-		}
 		if (selectedItemId != null && group.items.has(String(selectedItemId))) {
 			group.activeItemId = String(selectedItemId);
 		}
@@ -153,16 +150,22 @@ export function createArtifactRegion({ bus, host, layout }) {
 	}
 
 	function createTool(kind) {
+		if (toolGroups.has(kind)) {
+			// Artifact Tool Tabs are singleton containers. Re-selecting a type must
+			// reveal its existing container; `new` is reserved for adding an item
+			// inside a newly opened container.
+			activateTool(kind);
+			return;
+		}
 		if (!ensureGroup(kind)) {
 			return;
 		}
 		const previousKind = activeToolKind;
 		activeToolKind = kind;
-		if (kind === 'terminal') {
-			nativeBottomPanelVisible = true;
-		}
 		renderToolState();
-		sendTool(kind, 'new', undefined, previousKind);
+		// Editor opens on the stock Workbench editor state. Files are opened only
+		// when the user chooses one, rather than forcing Quick Open on first use.
+		sendTool(kind, kind === 'files' ? 'activate' : 'new', undefined, previousKind);
 	}
 
 	function closeTool(kind) {
@@ -202,7 +205,6 @@ export function createArtifactRegion({ bus, host, layout }) {
 	function renderToolState() {
 		const toolTabs = document.getElementById('soloArtifactToolTabs');
 		const toolItemTabs = document.getElementById('soloArtifactToolItemTabs');
-		const barSubtitle = document.getElementById('soloArtifactBarSubtitle');
 		const editorCompanionActions = document.getElementById('soloArtifactEditorCompanionActions');
 		if (!toolTabs || !toolItemTabs) {
 			return;
@@ -247,9 +249,7 @@ export function createArtifactRegion({ bus, host, layout }) {
 			return button;
 		}));
 		document.body.classList.toggle('solo-artifact-has-tool', !!activeGroup);
-		if (barSubtitle) {
-			barSubtitle.textContent = activeGroup ? activeGroup.label : '选择一个工具';
-		}
+		document.body.classList.toggle('solo-artifact-has-active-tool-bar', activeItems.length > 0 || activeToolKind === 'files');
 		editorCompanionActions?.classList.toggle('hidden', activeToolKind !== 'files');
 		const bottomPanelButton = document.getElementById('soloArtifactToggleBottomPanel');
 		bottomPanelButton?.setAttribute('aria-pressed', String(nativeBottomPanelVisible));
@@ -268,6 +268,18 @@ export function createArtifactRegion({ bus, host, layout }) {
 			return;
 		}
 		const groups = Array.isArray(data.groups) ? data.groups : data.kind ? [data] : [];
+		if (data.replaceEditorGroups === true) {
+			const incomingKinds = new Set(groups.map(group => group?.kind));
+			for (const kind of ['files', 'browser']) {
+				if (!incomingKinds.has(kind)) {
+					toolGroups.delete(kind);
+				}
+			}
+			if (!toolGroups.has(activeToolKind)) {
+				const remainingKinds = Array.from(toolGroups.keys());
+				activeToolKind = remainingKinds[remainingKinds.length - 1] || '';
+			}
+		}
 		for (const incoming of groups) {
 			const group = ensureGroup(incoming?.kind);
 			if (!group) {
@@ -358,43 +370,17 @@ export function createArtifactRegion({ bus, host, layout }) {
 		renderToolState();
 	}
 
-	function showToolMenu() {
+	function requestToolMenu() {
 		const button = document.getElementById('soloArtifactAddTool');
 		if (!button) {
 			return;
 		}
-		const existing = document.querySelector('.solo-artifact-tool-menu');
-		if (existing) {
-			existing.remove();
-			return;
-		}
 		const rect = button.getBoundingClientRect();
-		const menu = document.createElement('div');
-		menu.className = 'solo-artifact-tool-menu';
-		menu.setAttribute('role', 'menu');
-		for (const kind of Object.keys(TOOL_DEFINITIONS)) {
-			const item = document.createElement('button');
-			item.type = 'button';
-			item.className = 'solo-artifact-tool-menu-item';
-			item.setAttribute('role', 'menuitem');
-			item.textContent = TOOL_DEFINITIONS[kind].label;
-			item.addEventListener('click', () => {
-				menu.remove();
-				createTool(kind);
-			});
-			menu.append(item);
-		}
-		menu.style.top = `${Math.round(rect.bottom + 4)}px`;
-		menu.style.right = `${Math.max(8, Math.round(window.innerWidth - rect.right))}px`;
-		document.body.append(menu);
-		menu.querySelector('button')?.focus();
-		const dismiss = event => {
-			if (!menu.contains(event.target) && event.target !== button) {
-				menu.remove();
-				document.removeEventListener('pointerdown', dismiss, true);
-			}
-		};
-		setTimeout(() => document.addEventListener('pointerdown', dismiss, true));
+		host.send('soloArtifactToolMenu', {
+			openKinds: Array.from(toolGroups.keys()),
+			x: Math.round(rect.right),
+			y: Math.round(rect.bottom + 4),
+		});
 	}
 
 	function initialize() {
@@ -406,7 +392,7 @@ export function createArtifactRegion({ bus, host, layout }) {
 		document.getElementById('soloArtifactRestore')?.addEventListener('click', () => void layout.toggle('artifact', true));
 		document.getElementById('soloArtifactAddTool')?.addEventListener('click', event => {
 			event.stopPropagation();
-			showToolMenu();
+			requestToolMenu();
 		});
 		document.getElementById('soloArtifactToggleBottomPanel')?.addEventListener('click', () => toggleNativeCompanion('bottomPanel'));
 		document.getElementById('soloArtifactToggleRightSideBar')?.addEventListener('click', () => toggleNativeCompanion('rightSideBar'));
@@ -414,6 +400,18 @@ export function createArtifactRegion({ bus, host, layout }) {
 			button.addEventListener('click', () => createTool(button.dataset.soloArtifactCreateTool));
 		}
 		bus.on('toggleArtifact', () => void layout.toggle('artifact'));
+		bus.on('soloArtifactToolMenuSelection', message => {
+			const data = message?.data ?? message;
+			if (TOOL_DEFINITIONS[data?.kind]) {
+				createTool(data.kind);
+			}
+		});
+		bus.on('toggleSoloArtifactCompanion', message => {
+			const data = message?.data ?? message;
+			if (activeToolKind === 'files' && (data?.companion === 'bottomPanel' || data?.companion === 'rightSideBar')) {
+				toggleNativeCompanion(data.companion);
+			}
+		});
 		bus.on('soloArtifactToolState', message => applyToolState(message?.data ?? message));
 		bus.on('fileChanges', handleFileChanges);
 		for (const eventName of ['simReport', 'coverageReport', 'lintReport', 'taskSummary', 'specReview']) {

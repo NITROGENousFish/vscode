@@ -15,7 +15,7 @@ import { ServicesAccessor } from '../../../../../editor/browser/editorExtensions
 import { localize, localize2 } from '../../../../../nls.js';
 import { IActionViewItemService } from '../../../../../platform/actions/browser/actionViewItemService.js';
 import { Action2, MenuId } from '../../../../../platform/actions/common/actions.js';
-import { ContextKeyExpr, IContextKeyService } from '../../../../../platform/contextkey/common/contextkey.js';
+import { ContextKeyExpr, ContextKeyExpression, IContextKeyService } from '../../../../../platform/contextkey/common/contextkey.js';
 import { CONTEXT_ACCESSIBILITY_MODE_ENABLED } from '../../../../../platform/accessibility/common/accessibility.js';
 import { IHoverService } from '../../../../../platform/hover/browser/hover.js';
 import { IInstantiationService } from '../../../../../platform/instantiation/common/instantiation.js';
@@ -42,7 +42,7 @@ import { CommandsRegistry, ICommandService } from '../../../../../platform/comma
 import { ITelemetryService } from '../../../../../platform/telemetry/common/telemetry.js';
 import { IConfigurationService } from '../../../../../platform/configuration/common/configuration.js';
 import { AgentsWindowOpenSource, isAgentsWindowOpenSource } from '../../../../../platform/window/common/window.js';
-import { ChipOSInlineSoloModeContext } from './chipOSSoloWorkbenchContribution.js';
+import { ChipOSInlineSoloModeContext, ChipOSSoloArtifactEditorContext } from './chipOSSoloWorkbenchContribution.js';
 
 const OPEN_WORKSPACE_IN_AGENTS_WINDOW_TITLE = localize2('openWorkspaceInAgentsWindow', "Open in Agents");
 const OPEN_WORKSPACE_IN_AGENTS_WINDOW_CHAT_TITLE_COMMAND_ID = 'workbench.action.chat.openWorkspaceInAgentsWindow.chatTitle';
@@ -50,6 +50,7 @@ const OPEN_WORKSPACE_IN_AGENTS_WINDOW_TITLE_BAR_COMMAND_ID = 'workbench.action.c
 const CHIPOS_TOGGLE_INLINE_SOLO_COMMAND_ID = 'workbench.action.chipos.toggleInlineSolo';
 const CHIPOS_TOGGLE_SOLO_HISTORY_COMMAND_ID = 'workbench.action.chipos.toggleSoloHistory';
 const CHIPOS_TOGGLE_SOLO_ARTIFACT_COMMAND_ID = 'workbench.action.chipos.toggleSoloArtifact';
+const CHIPOS_TOGGLE_SOLO_ARTIFACT_COMPANION_COMMAND_ID = 'chipos.toggleSoloArtifactCompanion';
 
 async function openCurrentWorkspaceInAgentsWindow(accessor: ServicesAccessor, source: AgentsWindowOpenSource): Promise<void> {
 	const nativeHostService = accessor.get(INativeHostService);
@@ -182,7 +183,7 @@ export class ToggleChipOSSoloArtifactAction extends Action2 {
 
 /** Consumes an IDE layout shortcut that must not mutate hidden parts in SOLO. */
 abstract class BlockChipOSSoloLayoutShortcutAction extends Action2 {
-	constructor(id: string, title: string, keybinding: number, secondary?: number[]) {
+	constructor(id: string, title: string, keybinding: number, secondary?: number[], when?: ContextKeyExpression) {
 		super({
 			id,
 			title,
@@ -192,7 +193,7 @@ abstract class BlockChipOSSoloLayoutShortcutAction extends Action2 {
 				weight: KeybindingWeight.SessionsContrib,
 				primary: keybinding,
 				secondary,
-				when: ChipOSInlineSoloModeContext,
+				when: when ?? ChipOSInlineSoloModeContext,
 			},
 		});
 	}
@@ -202,7 +203,13 @@ abstract class BlockChipOSSoloLayoutShortcutAction extends Action2 {
 
 export class BlockChipOSSoloPrimarySideBarShortcutAction extends BlockChipOSSoloLayoutShortcutAction {
 	constructor() {
-		super('workbench.action.chipos.blockSoloPrimarySideBarShortcut', localize('blockSoloPrimarySideBarShortcut', "Primary Side Bar Shortcut Disabled in SOLO"), KeyMod.CtrlCmd | KeyCode.KeyB);
+		super(
+			'workbench.action.chipos.blockSoloPrimarySideBarShortcut',
+			localize('blockSoloPrimarySideBarShortcut', "Primary Side Bar Shortcut Disabled in SOLO"),
+			KeyMod.CtrlCmd | KeyCode.KeyB,
+			undefined,
+			ContextKeyExpr.and(ChipOSInlineSoloModeContext, ChipOSSoloArtifactEditorContext.toNegated()),
+		);
 	}
 }
 
@@ -214,6 +221,47 @@ export class BlockChipOSSoloSecondarySideBarShortcutAction extends BlockChipOSSo
 			KeyMod.CtrlCmd | KeyMod.Shift | KeyCode.KeyB,
 			[KeyMod.CtrlCmd | KeyMod.Alt | KeyCode.KeyB],
 		);
+	}
+}
+
+export class ToggleChipOSSoloArtifactPrimarySideBarAction extends Action2 {
+	constructor() {
+		super({
+			id: 'workbench.action.chipos.toggleSoloArtifactPrimarySideBar',
+			title: localize2('toggleChipOSSoloArtifactPrimarySideBar', "Toggle Artifact Editor Primary Side Bar"),
+			precondition: ChipOSSoloArtifactEditorContext,
+			f1: false,
+			keybinding: {
+				weight: KeybindingWeight.SessionsContrib,
+				primary: KeyMod.CtrlCmd | KeyCode.KeyB,
+				when: ChipOSSoloArtifactEditorContext,
+			},
+		});
+	}
+
+	async run(accessor: ServicesAccessor): Promise<void> {
+		await accessor.get(ICommandService).executeCommand(CHIPOS_TOGGLE_SOLO_ARTIFACT_COMPANION_COMMAND_ID, 'rightSideBar');
+	}
+}
+
+export class ToggleChipOSSoloArtifactBottomPanelAction extends Action2 {
+	constructor() {
+		super({
+			id: 'workbench.action.chipos.toggleSoloArtifactBottomPanel',
+			title: localize2('toggleChipOSSoloArtifactBottomPanel', "Toggle Artifact Editor Bottom Panel"),
+			precondition: ChipOSSoloArtifactEditorContext,
+			f1: false,
+			keybinding: {
+				weight: KeybindingWeight.SessionsContrib,
+				primary: KeyMod.CtrlCmd | KeyCode.Backquote,
+				mac: { primary: KeyMod.WinCtrl | KeyCode.Backquote },
+				when: ChipOSSoloArtifactEditorContext,
+			},
+		});
+	}
+
+	async run(accessor: ServicesAccessor): Promise<void> {
+		await accessor.get(ICommandService).executeCommand(CHIPOS_TOGGLE_SOLO_ARTIFACT_COMPANION_COMMAND_ID, 'bottomPanel');
 	}
 }
 

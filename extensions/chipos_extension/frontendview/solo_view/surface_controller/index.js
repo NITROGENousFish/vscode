@@ -68,11 +68,12 @@ export function initializeSoloSurfaceController({ artifactRegion, bus, historyRe
 	});
 
 	bus.on('surfaceModeCommit', message => {
-		transition.commit();
-		const solo = message?.data?.mode === 'solo';
+		const options = transitionOptions(message);
+		transition.commit(options);
+		const solo = options.mode === 'solo';
 		setFinalMode(solo, {
-			conversationWidth: Number(message?.data?.conversationWidth || 0),
-			viewportWidth: Number(message?.data?.viewportWidth || 0),
+			conversationWidth: options.conversationWidth,
+			viewportWidth: options.viewportWidth,
 		});
 		afterNextPaint(() => {
 			host.send('surfaceModeCommitComplete', { transitionId: String(message?.data?.transitionId || '') });

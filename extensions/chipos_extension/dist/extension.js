@@ -4191,6 +4191,12 @@ function getWorkspacePath() {
 }
 
 // backend_logic/command_logic/registerCommands.ts
+function isSoloArtifactToolKind(kind) {
+  return kind === "files" || kind === "terminal" || kind === "browser" || kind === "changes";
+}
+function isSoloArtifactCompanion(companion) {
+  return companion === "bottomPanel" || companion === "rightSideBar";
+}
 function registerCommands(context, chatProvider2, artifactSurfaces2) {
   context.subscriptions.push(
     vscode3.commands.registerCommand("chipos.openChat", () => {
@@ -4219,6 +4225,19 @@ function registerCommands(context, chatProvider2, artifactSurfaces2) {
     }),
     vscode3.commands.registerCommand("chipos.setSurfaceMode", (mode) => {
       return chatProvider2.setSurfaceMode(mode);
+    }),
+    vscode3.commands.registerCommand("chipos.soloArtifactToolMenuSelection", (kind) => {
+      if (isSoloArtifactToolKind(kind)) {
+        chatProvider2.selectSoloArtifactTool(kind);
+      }
+    }),
+    vscode3.commands.registerCommand("chipos.soloArtifactEditorGroupState", (state) => {
+      chatProvider2.setSoloArtifactEditorGroupState(state);
+    }),
+    vscode3.commands.registerCommand("chipos.toggleSoloArtifactCompanion", (companion) => {
+      if (isSoloArtifactCompanion(companion)) {
+        chatProvider2.toggleSoloArtifactCompanion(companion);
+      }
     }),
     vscode3.commands.registerCommand("chipos.openSoloArtifactTools", () => {
       artifactSurfaces2.showTools();
@@ -5496,6 +5515,10 @@ var MCPRegistryService = class {
 };
 
 // backend_logic/main_panel_logic/ChatPanelProvider.ts
+var SOLO_ARTIFACT_TOOL_KINDS = /* @__PURE__ */ new Set(["files", "terminal", "browser", "changes"]);
+function isSoloArtifactToolKind2(value) {
+  return typeof value === "string" && SOLO_ARTIFACT_TOOL_KINDS.has(value);
+}
 var TITLE_BAR_COMMANDS = /* @__PURE__ */ new Set([
   "chipos.newSession",
   "chipos.sessionHistory",
@@ -5610,6 +5633,17 @@ var ChatPanelProvider = class _ChatPanelProvider {
   }
   postAddToChat(data) {
     this._postToWebview({ type: "addCodeSelection", data });
+  }
+  selectSoloArtifactTool(kind) {
+    this._postToWebview({ type: "soloArtifactToolMenuSelection", data: { kind } });
+  }
+  setSoloArtifactEditorGroupState(state) {
+    if (typeof state === "object" && state !== null) {
+      this._postToWebview({ type: "soloArtifactToolState", data: state });
+    }
+  }
+  toggleSoloArtifactCompanion(companion) {
+    this._postToWebview({ type: "toggleSoloArtifactCompanion", data: { companion } });
   }
   openHistory() {
     this._postToWebview({ type: "openHistory" });
@@ -5967,7 +6001,7 @@ var ChatPanelProvider = class _ChatPanelProvider {
       case "soloArtifactTool": {
         const data = typeof msg.data === "object" && msg.data ? msg.data : msg;
         const kind = String(data.kind || data.tool || "");
-        if (!["files", "terminal", "browser", "changes"].includes(kind)) {
+        if (!isSoloArtifactToolKind2(kind)) {
           console.warn(`[ChipOS] Ignoring unknown SOLO tool kind '${kind}'`);
           break;
         }
@@ -5983,6 +6017,22 @@ var ChatPanelProvider = class _ChatPanelProvider {
           await vscode10.commands.executeCommand("workbench.action.chipos.soloArtifactTool", options);
         } catch (error) {
           console.warn(`[ChipOS] SOLO tool relay failed: ${String(error)}`);
+        }
+        break;
+      }
+      case "soloArtifactToolMenu": {
+        const data = typeof msg.data === "object" && msg.data ? msg.data : msg;
+        const x = Number(data.x);
+        const y = Number(data.y);
+        const openKinds = Array.isArray(data.openKinds) ? data.openKinds.filter(isSoloArtifactToolKind2) : [];
+        try {
+          await vscode10.commands.executeCommand("workbench.action.chipos.soloArtifactToolMenu", {
+            openKinds: Array.from(new Set(openKinds)),
+            x: Number.isFinite(x) ? x : void 0,
+            y: Number.isFinite(y) ? y : void 0
+          });
+        } catch (error) {
+          console.warn(`[ChipOS] SOLO tool menu relay failed: ${String(error)}`);
         }
         break;
       }

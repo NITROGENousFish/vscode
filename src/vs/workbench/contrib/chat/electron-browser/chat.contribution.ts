@@ -48,7 +48,7 @@ import { registerExportAgentTracesDbAction } from './actions/exportAgentTracesDb
 import { registerInstallDictationModelAction } from './actions/installDictationModelAction.js';
 import { shouldWarnForSessionShutdown } from './chatLifecycle.js';
 import { HoldToVoiceChatInChatViewAction, InlineVoiceChatAction, KeywordActivationContribution, QuickVoiceChatAction, ReadChatResponseAloud, StartVoiceChatAction, StopListeningAction, StopListeningAndSubmitAction, StopReadAloud, StopReadChatItemAloud, VoiceChatInChatViewAction } from './actions/voiceChatActions.js';
-import { AgentsHandoffInputTipContribution, BlockChipOSSoloPrimarySideBarShortcutAction, BlockChipOSSoloSecondarySideBarShortcutAction, OpenAgentsWindowAction, OpenChatSessionInAgentsWindowAction, OpenWorkspaceInAgentsContribution, OpenWorkspaceInAgentsWindowAction, OpenWorkspaceInAgentsWindowChatTitleAction, OpenWorkspaceInAgentsWindowTitleBarAction, ToggleChipOSSoloArtifactAction, ToggleChipOSSoloHistoryAction, ToggleOpenInAgentsWindowTitleBarAction } from './agentSessions/agentSessionsActions.js';
+import { AgentsHandoffInputTipContribution, BlockChipOSSoloPrimarySideBarShortcutAction, BlockChipOSSoloSecondarySideBarShortcutAction, OpenAgentsWindowAction, OpenChatSessionInAgentsWindowAction, OpenWorkspaceInAgentsContribution, OpenWorkspaceInAgentsWindowAction, OpenWorkspaceInAgentsWindowChatTitleAction, OpenWorkspaceInAgentsWindowTitleBarAction, ToggleChipOSSoloArtifactAction, ToggleChipOSSoloArtifactBottomPanelAction, ToggleChipOSSoloArtifactPrimarySideBarAction, ToggleChipOSSoloHistoryAction, ToggleOpenInAgentsWindowTitleBarAction } from './agentSessions/agentSessionsActions.js';
 import { ChipOSSoloWorkbenchContribution } from './agentSessions/chipOSSoloWorkbenchContribution.js';
 import { NativeBuiltinToolsContribution } from './builtInTools/tools.js';
 import { NativePluginGitCommandService } from './pluginGitCommandService.js';
@@ -240,6 +240,8 @@ registerAction2(ToggleChipOSSoloHistoryAction);
 registerAction2(ToggleChipOSSoloArtifactAction);
 registerAction2(BlockChipOSSoloPrimarySideBarShortcutAction);
 registerAction2(BlockChipOSSoloSecondarySideBarShortcutAction);
+registerAction2(ToggleChipOSSoloArtifactPrimarySideBarAction);
+registerAction2(ToggleChipOSSoloArtifactBottomPanelAction);
 registerAction2(ToggleOpenInAgentsWindowTitleBarAction);
 registerAction2(OpenAgentsWindowAction);
 registerAction2(OpenChatSessionInAgentsWindowAction);

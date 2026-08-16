@@ -41,7 +41,14 @@ type SurfaceModeCommand = 'ide' | 'solo' | 'toggleHistory' | 'toggleArtifact' | 
   readonly viewportWidth?: number;
 };
 
-type SoloArtifactToolKind = 'files' | 'terminal' | 'browser' | 'changes';
+export type SoloArtifactToolKind = 'files' | 'terminal' | 'browser' | 'changes';
+export type SoloArtifactCompanion = 'bottomPanel' | 'rightSideBar';
+
+const SOLO_ARTIFACT_TOOL_KINDS = new Set<SoloArtifactToolKind>(['files', 'terminal', 'browser', 'changes']);
+
+function isSoloArtifactToolKind(value: unknown): value is SoloArtifactToolKind {
+  return typeof value === 'string' && SOLO_ARTIFACT_TOOL_KINDS.has(value as SoloArtifactToolKind);
+}
 
 interface TitleBarLayout {
   readonly modeSwitcherLeft: number;
@@ -210,6 +217,20 @@ export class ChatPanelProvider implements vscode.WebviewViewProvider {
 
   postAddToChat(data: Record<string, unknown>): void {
     this._postToWebview({ type: 'addCodeSelection', data });
+  }
+
+  selectSoloArtifactTool(kind: SoloArtifactToolKind): void {
+    this._postToWebview({ type: 'soloArtifactToolMenuSelection', data: { kind } });
+  }
+
+  setSoloArtifactEditorGroupState(state: unknown): void {
+    if (typeof state === 'object' && state !== null) {
+      this._postToWebview({ type: 'soloArtifactToolState', data: state });
+    }
+  }
+
+  toggleSoloArtifactCompanion(companion: SoloArtifactCompanion): void {
+    this._postToWebview({ type: 'toggleSoloArtifactCompanion', data: { companion } });
   }
 
   openHistory(): void {
@@ -641,8 +662,8 @@ export class ChatPanelProvider implements vscode.WebviewViewProvider {
 
       case 'soloArtifactTool': {
         const data = typeof msg.data === 'object' && msg.data ? msg.data as Record<string, unknown> : msg;
-        const kind = String(data.kind || data.tool || '') as SoloArtifactToolKind;
-        if (!(['files', 'terminal', 'browser', 'changes'] as SoloArtifactToolKind[]).includes(kind)) {
+        const kind = String(data.kind || data.tool || '');
+        if (!isSoloArtifactToolKind(kind)) {
           console.warn(`[ChipOS] Ignoring unknown SOLO tool kind '${kind}'`);
           break;
         }
@@ -658,6 +679,25 @@ export class ChatPanelProvider implements vscode.WebviewViewProvider {
           await vscode.commands.executeCommand('workbench.action.chipos.soloArtifactTool', options);
         } catch (error) {
           console.warn(`[ChipOS] SOLO tool relay failed: ${String(error)}`);
+        }
+        break;
+      }
+
+      case 'soloArtifactToolMenu': {
+        const data = typeof msg.data === 'object' && msg.data ? msg.data as Record<string, unknown> : msg;
+        const x = Number(data.x);
+        const y = Number(data.y);
+        const openKinds = Array.isArray(data.openKinds)
+          ? data.openKinds.filter(isSoloArtifactToolKind)
+          : [];
+        try {
+          await vscode.commands.executeCommand('workbench.action.chipos.soloArtifactToolMenu', {
+            openKinds: Array.from(new Set(openKinds)),
+            x: Number.isFinite(x) ? x : undefined,
+            y: Number.isFinite(y) ? y : undefined,
+          });
+        } catch (error) {
+          console.warn(`[ChipOS] SOLO tool menu relay failed: ${String(error)}`);
         }
         break;
       }

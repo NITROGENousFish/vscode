@@ -46,8 +46,9 @@ History Region 与 Artifact Region 各自拥有一个 `Region Sash` 和一个
 
 ### Solo Surface
 
-Solo 模式的页面根节点，水平容纳三个 Region，并占满整个可用窗口。它不包含
-VS Code 原生 Title Bar 或 Status Bar。
+Solo 模式的页面根节点，水平容纳三个 Region，并占满整个可用窗口。它不展示
+全局 VS Code Title Bar 或 Status Bar；Editor 工具可以把原生 Status Bar 嵌入
+自己的 Artifact Main。
 
 ### Region
 
@@ -80,12 +81,25 @@ Main。`Artifact Main` 是所有 Artifact Tool 内容的唯一视口。
 
 Editor 使用 VS Code 原生 Editor。`Editor Companion Actions` 可以在 Artifact Main
 内部展开原生 Bottom Panel 和位于右侧的 Primary Side Bar。它们是 Editor 的
-伴随区域，不属于 Artifact Bar，也不能越出 Artifact Main。
+伴随区域，不属于 Artifact Bar，也不能越出 Artifact Main。Editor 首次打开时直接
+显示 Workbench 的默认 Editor 交互状态，不主动弹出 Quick Open；原生 Status Bar
+固定显示在该工具的 Artifact Main 底部。
 
 ### Terminal 工具
 
 Terminal 使用 VS Code 原生 Bottom Panel，并占满 Artifact Main。此处的 `Panel`
-始终指 Workbench `Parts.PANEL_PART`。
+始终指 Workbench `Parts.PANEL_PART`。Terminal 不显示 Editor 或 Primary Side Bar。
+
+### Browser 工具
+
+Browser 使用 VS Code 原生 Editor，并独占 Artifact Main。它不显示 Bottom Panel、
+Primary Side Bar 或 Status Bar，也不显示通用 Editor Title Actions；Browser 自己的
+导航栏与页面内容保留。Browser 和 Editor 的 `EditorInput` 都留在主窗口的
+`EditorPart` 中：进入 Solo 时按注册的内容类型移入临时工具组，退出 Solo 时统一
+合并回进入前的主编辑器组。Artifact 只投影分组和标签，不创建外部 Workbench 窗口。
+
+`Artifact Tool Tabs` 是 Artifact 内部 Title Bar，使用与 Solo 顶层 Title Bar
+相同的高度。没有项目标签或伴随操作时，`Active Tool Bar` 不占据空白高度。
 
 ## 代码命名规则
 
@@ -120,8 +134,16 @@ frontendview/solo_view/
 | `toggleHistory` | Workbench → Webview | 展开或收起 History Region |
 | `toggleArtifact` | Workbench → Webview | 展开或收起 Artifact Region |
 | `soloArtifactTool` | Webview → Extension | 新建、激活或关闭 Artifact Tool |
+| `soloArtifactToolMenu` | Webview → Extension → Workbench | 在 Workbench 最高浮层打开 Add Tool 菜单 |
+| `soloArtifactToolMenuSelection` | Workbench → Extension → Webview | 将 Add Tool 菜单选择交还 Artifact 状态机 |
+| `soloArtifactEditorGroupState` | Workbench → Extension | 同步按 `EditorInput` 类型标记生成的编辑器工具组 |
+| `toggleSoloArtifactCompanion` | Workbench → Extension → Webview | 让 Editor 快捷键复用伴随区域按钮的切换状态机 |
 | `soloArtifactLayout` | Webview → Extension | 同步 Artifact Main 与原生伴随区域布局 |
 | `soloArtifactToolState` | Extension → Webview | 同步 Artifact Tool Tabs 与项目状态 |
+
+Artifact Tool Tabs 按类型保持单例。`Editor`、`Terminal`、`Browser` 和 `Changes`
+一旦打开，就从 Add Tool 菜单中移除；重复选择只激活已有 Tool。每个 Tool 内仍可拥有
+多个项目（例如多个文件、Browser 页面或终端实例），由 Active Tool Bar 或对应原生控件切换。
 
 `soloArtifactLayout` 的字段固定为：
 

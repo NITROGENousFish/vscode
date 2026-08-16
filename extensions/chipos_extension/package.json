@@ -271,8 +271,9 @@
   "scripts": {
     "compile": "node scripts/build.mjs",
     "test:solo-layout": "node --test frontendview/solo_view/layoutGeometry.test.mjs",
+    "test:solo-artifact": "node --test frontendview/solo_view/artifact_region/artifactToolSingleton.test.mjs",
     "typecheck": "tsc --project tsconfig.json --noEmit",
-    "check": "npm run typecheck && npm run test:solo-layout && npm run compile && node scripts/check-architecture.mjs",
+    "check": "npm run typecheck && npm run test:solo-layout && npm run test:solo-artifact && npm run compile && node scripts/check-architecture.mjs",
     "vscode:prepublish": "npm run check"
   },
   "dependencies": {

@@ -100,9 +100,9 @@ export class ChipOSSoloHostTransition extends Disposable {
 	}
 
 	/**
-	 * Resizes the iframe only after Region motion has completed. This lets the
-	 * IDE Webview commit against its real auxiliary-bar viewport before its
-	 * normal CSS anchor takes ownership again.
+	 * Resizes the iframe after Region motion and the bridged IDE Surface commit.
+	 * The bridge already uses the target dimensions, so docking changes host
+	 * ownership without visibly reflowing the Webview content.
 	 */
 	dock(handle: IChipOSSoloHostHandle, bounds: IChipOSSoloHostBounds): void {
 		this.setClip(handle.host, bounds);

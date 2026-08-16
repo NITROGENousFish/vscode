@@ -2,7 +2,15 @@ import * as path from 'path';
 import * as vscode from 'vscode';
 import type { ArtifactSurfaces } from '../artifacts_logic/ArtifactSurfaces';
 import * as settings from '../configuration_logic/settings';
-import type { ChatPanelProvider } from '../main_panel_logic/ChatPanelProvider';
+import type { ChatPanelProvider, SoloArtifactCompanion, SoloArtifactToolKind } from '../main_panel_logic/ChatPanelProvider';
+
+function isSoloArtifactToolKind(kind: unknown): kind is SoloArtifactToolKind {
+	return kind === 'files' || kind === 'terminal' || kind === 'browser' || kind === 'changes';
+}
+
+function isSoloArtifactCompanion(companion: unknown): companion is SoloArtifactCompanion {
+	return companion === 'bottomPanel' || companion === 'rightSideBar';
+}
 
 export function registerCommands(
 	context: vscode.ExtensionContext,
@@ -36,6 +44,19 @@ export function registerCommands(
 		}),
 		vscode.commands.registerCommand('chipos.setSurfaceMode', mode => {
 			return chatProvider.setSurfaceMode(mode);
+		}),
+		vscode.commands.registerCommand('chipos.soloArtifactToolMenuSelection', (kind: unknown) => {
+			if (isSoloArtifactToolKind(kind)) {
+				chatProvider.selectSoloArtifactTool(kind);
+			}
+		}),
+		vscode.commands.registerCommand('chipos.soloArtifactEditorGroupState', (state: unknown) => {
+			chatProvider.setSoloArtifactEditorGroupState(state);
+		}),
+		vscode.commands.registerCommand('chipos.toggleSoloArtifactCompanion', (companion: unknown) => {
+			if (isSoloArtifactCompanion(companion)) {
+				chatProvider.toggleSoloArtifactCompanion(companion);
+			}
 		}),
 		vscode.commands.registerCommand('chipos.openSoloArtifactTools', () => {
 			artifactSurfaces.showTools();
