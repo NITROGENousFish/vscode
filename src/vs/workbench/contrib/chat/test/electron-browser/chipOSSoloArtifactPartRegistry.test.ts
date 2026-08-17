@@ -5,7 +5,9 @@
 
 import assert from 'assert';
 import { ensureNoDisposablesAreLeakedInTestSuite } from '../../../../../base/test/common/utils.js';
+import { isResourceEditorInput } from '../../../../common/editor.js';
 import { Parts } from '../../../../services/layout/browser/layoutService.js';
+import { ChipOSSoloBrowserEditorGroupAdapter } from '../../electron-browser/agentSessions/chipOSSoloArtifactEditorGroups.js';
 import { ChipOSSoloArtifactPartRegistry } from '../../electron-browser/agentSessions/chipOSSoloArtifactPartRegistry.js';
 
 suite('ChipOSSoloArtifactPartRegistry', () => {
@@ -41,5 +43,20 @@ suite('ChipOSSoloArtifactPartRegistry', () => {
 
 		assert.strictEqual(registry.shouldRestorePartVisible(Parts.PANEL_PART, false), false);
 		assert.strictEqual(registry.shouldRestorePartVisible(Parts.PANEL_PART, true), true);
+	});
+});
+
+suite('ChipOSSoloBrowserEditorGroupAdapter', () => {
+	ensureNoDisposablesAreLeakedInTestSuite();
+
+	test('creates the same empty new-tab state as the integrated Browser', () => {
+		const input = new ChipOSSoloBrowserEditorGroupAdapter().createEditor();
+
+		assert.ok(isResourceEditorInput(input));
+		if (!isResourceEditorInput(input)) {
+			return;
+		}
+		assert.ok(input.resource);
+		assert.strictEqual(input.options?.viewState, undefined);
 	});
 });

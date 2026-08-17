@@ -7176,8 +7176,9 @@ ${content}</tr>
       const visible = typeof visibleOverride === "boolean" ? visibleOverride : isArtifactNativeToolVisible();
       const regionRect = region.getBoundingClientRect();
       const chromeRect = chrome.getBoundingClientRect();
-      if (regionVisible && chromeRect.height > 0) {
-        lastBarHeight = Math.round(chromeRect.bottom - regionRect.top);
+      const mainRect = main.getBoundingClientRect();
+      if (regionVisible && (chromeRect.height > 0 || mainRect.top > regionRect.top)) {
+        lastBarHeight = Math.round(Math.max(chromeRect.bottom, mainRect.top) - regionRect.top);
       }
       const barHeight = Math.max(0, lastBarHeight);
       const width = regionVisible ? Math.max(0, Math.round(regionRect.width)) : 0;
@@ -7497,7 +7498,9 @@ ${content}</tr>
     function initialize() {
       layout2.configure({
         isArtifactNativeToolVisible,
-        onApplied: (force) => force ? flushLayout(true) : scheduleLayout()
+        // layoutState already frame-coalesces sash movement. Forward its result
+        // in that same frame instead of adding another RAF before the native Part.
+        onApplied: (force) => flushLayout(force)
       });
       document.getElementById("soloArtifactCollapse")?.addEventListener("click", () => void layout2.toggle("artifact"));
       document.getElementById("soloArtifactRestore")?.addEventListener("click", () => void layout2.toggle("artifact", true));

@@ -552,7 +552,7 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 	}
 
 	private captureSoloArtifactToolEditor(): void {
-		if (!this.soloArtifactToolVisible || !this.isSoloLayoutActive(mainWindow.document.documentElement)) {
+		if (!this.soloArtifactToolVisible || !this.isSoloLayoutActive(mainWindow.document.documentElement) || this.soloArtifactEditorGroups.isReconciling) {
 			return;
 		}
 
@@ -617,6 +617,11 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 
 	private async activateSoloArtifactToolEditor(kind: ChipOSSoloArtifactEditorToolKind, itemId?: string, requestSerial = this.soloArtifactToolRequestSerial): Promise<void> {
 		this.clearPendingSoloArtifactToolEditor();
+		// Publish the selection before activating its editor group. Group activation
+		// fires onDidActiveEditorChange synchronously; leaving the previous `files`
+		// selection in place would classify and move the Browser input as a file.
+		this.activeSoloArtifactNativeToolKind = kind;
+		this.soloArtifactToolVisible = true;
 		const group = this.ensureSoloArtifactToolGroup(kind);
 		let editor = itemId ? this.soloArtifactEditorGroups.getEditor(kind, itemId) : undefined;
 		editor ??= this.soloArtifactToolEditors.get(kind);
@@ -641,16 +646,12 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 			// This is a dedicated, empty group, so it is safe to reveal. Files can
 			// receive a later showTextDocument call; Browser remains an empty pure
 			// Browser viewport until its New action creates a page.
-			this.activeSoloArtifactNativeToolKind = kind;
-			this.soloArtifactToolVisible = true;
 			this.applySoloArtifactLayout();
 			this.layoutService.focusPart(Parts.EDITOR_PART, mainWindow);
 			return;
 		}
 
 		this.rememberSoloArtifactToolEditor(kind, editor);
-		this.activeSoloArtifactNativeToolKind = kind;
-		this.soloArtifactToolVisible = true;
 		this.applySoloArtifactLayout();
 		await group.openEditor(editor, { pinned: true });
 		if (requestSerial === this.soloArtifactToolRequestSerial && this.activeSoloArtifactNativeToolKind === kind) {
@@ -694,6 +695,11 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 				this.activeSoloArtifactNativeToolKind = undefined;
 				this.clearPendingSoloArtifactToolEditor();
 				this.applySoloArtifactLayout();
+			} else {
+				// mergeGroup() restores the underlying IDE split arrangement. If a
+				// neighbor became active first, immediately reassert its maximized SOLO
+				// projection so closing one tool cannot expose those storage groups.
+				this.restoreCurrentSoloArtifactNativeToolFocus();
 			}
 			this.syncSoloArtifactEditorGroupState();
 			return;

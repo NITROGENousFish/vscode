@@ -73,11 +73,20 @@ assert(frontendBundle.includes('kind === "files" ? "activate" : "new"'), 'Editor
 assert(frontendBundle.includes('toolGroups.has(kind)') && frontendBundle.includes('activateTool(kind)'), 'Artifact Tool types must activate their singleton container instead of creating duplicates.');
 assert(frontendBundle.includes('openKinds: Array.from(toolGroups.keys())'), 'Add Tool must report open singleton containers for menu filtering.');
 assert(frontendBundle.includes('closeItem') && frontendBundle.includes('supportsNewItem'), 'Preview Tool Item Tabs must expose registered new and close actions.');
+assert(frontendBundle.includes('Math.max(chromeRect.bottom, mainRect.top)'), 'Native Artifact viewports must start below the complete dynamic chrome.');
+const activateNeighborIndex = frontendBundle.indexOf('sendTool(activeToolKind, "activate"');
+assert(activateNeighborIndex >= 0 && activateNeighborIndex < frontendBundle.indexOf('action: "close", kind', activateNeighborIndex), 'Closing an Artifact Tool must activate its neighbor before releasing the old Editor Group.');
+assert(frontendBundle.includes('onApplied: (force) => flushLayout(force)'), 'Artifact sash geometry must reach native Workbench Parts without a second animation frame.');
 assert(backendBundle.includes('openKinds: Array.from(new Set(openKinds))'), 'The backend must relay a validated, deduplicated Add Tool state.');
 assert(workbenchContribution.includes("kind: 'terminal'") && workbenchContribution.includes('soloArtifactParts.register'), 'Terminal must register its shared Workbench Part projection.');
 assert(partRegistry.includes('shouldRestorePartVisible') && partRegistry.includes('revealInIdeAfterUse'), 'Workbench Part projections must preserve SOLO-created native content in IDE.');
 assert(editorGroupRegistry.includes('originalEditorPlacements') && editorGroupRegistry.includes('restoreOriginalEditorPlacements'), 'Editor-backed Artifact tools must restore their original IDE group placement.');
 assert(editorGroupRegistry.includes('enforcePartOptions({ closeEmptyGroups: false })'), 'SOLO grouping must retain empty original IDE groups until their editors are restored.');
+assert(!editorGroupRegistry.includes("viewState: { url: 'about:blank' }"), 'SOLO Browser new tabs must keep the native Integrated Browser empty-tab state.');
+const releaseArtifactGroupIndex = workbenchContribution.indexOf('this.soloArtifactEditorGroups.release(kind, true);');
+const restoreProjectionIndex = workbenchContribution.indexOf('this.restoreCurrentSoloArtifactNativeToolFocus();', releaseArtifactGroupIndex);
+const syncGroupStateIndex = workbenchContribution.indexOf('this.syncSoloArtifactEditorGroupState();', releaseArtifactGroupIndex);
+assert(releaseArtifactGroupIndex >= 0 && restoreProjectionIndex > releaseArtifactGroupIndex && restoreProjectionIndex < syncGroupStateIndex, 'Closing a temporary Artifact Group must restore the active maximized projection before syncing state.');
 for (const geometryField of ['conversationBounds', 'conversationWidth', 'viewportHeight', 'viewportWidth', '--solo-conversation-width', '--solo-viewport-width']) {
 	assert(frontendBundle.includes(geometryField), `Frontend bundle is missing transition geometry field ${geometryField}.`);
 }

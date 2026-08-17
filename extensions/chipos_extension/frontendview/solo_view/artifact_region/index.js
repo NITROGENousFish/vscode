@@ -87,8 +87,14 @@ export function createArtifactRegion({ bus, host, layout }) {
 		const visible = typeof visibleOverride === 'boolean' ? visibleOverride : isArtifactNativeToolVisible();
 		const regionRect = region.getBoundingClientRect();
 		const chromeRect = chrome.getBoundingClientRect();
-		if (regionVisible && chromeRect.height > 0) {
-			lastBarHeight = Math.round(chromeRect.bottom - regionRect.top);
+		const mainRect = main.getBoundingClientRect();
+		if (regionVisible && (chromeRect.height > 0 || mainRect.top > regionRect.top)) {
+			// The item-tab row can become visible in the same turn that a native
+			// editor is activated. Its parent ResizeObserver may still report the
+			// previous size, while the following flex item already has the exact
+			// content boundary. Use the furthest boundary so Browser's navbar starts
+			// below all Artifact chrome on the very first frame.
+			lastBarHeight = Math.round(Math.max(chromeRect.bottom, mainRect.top) - regionRect.top);
 		}
 		const barHeight = Math.max(0, lastBarHeight);
 		const width = regionVisible ? Math.max(0, Math.round(regionRect.width)) : 0;
@@ -186,6 +192,8 @@ export function createArtifactRegion({ bus, host, layout }) {
 			const nextGroup = toolGroups.get(activeToolKind);
 			sendTool(activeToolKind, 'activate', nextGroup?.activeItemId || undefined);
 		}
+		// An active Editor Group cannot be merged reliably, so activate the
+		// neighbor above before asking the Workbench to release this container.
 		host.send('soloArtifactTool', { action: 'close', kind });
 		if (!wasActive || !activeToolKind) {
 			flushLayout();
@@ -429,7 +437,9 @@ export function createArtifactRegion({ bus, host, layout }) {
 	function initialize() {
 		layout.configure({
 			isArtifactNativeToolVisible,
-			onApplied: force => force ? flushLayout(true) : scheduleLayout(),
+			// layoutState already frame-coalesces sash movement. Forward its result
+			// in that same frame instead of adding another RAF before the native Part.
+			onApplied: force => flushLayout(force),
 		});
 		document.getElementById('soloArtifactCollapse')?.addEventListener('click', () => void layout.toggle('artifact'));
 		document.getElementById('soloArtifactRestore')?.addEventListener('click', () => void layout.toggle('artifact', true));

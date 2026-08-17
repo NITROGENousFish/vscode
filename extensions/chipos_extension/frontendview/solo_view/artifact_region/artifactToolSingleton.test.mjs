@@ -45,6 +45,7 @@ class FakeElement {
 		this.dataset = {};
 		this.listeners = new Map();
 		this.attributes = new Map();
+		this.rect = { bottom: 20, height: 20, left: 0, right: 100, top: 0, width: 100 };
 		this.style = {};
 		this.textContent = '';
 	}
@@ -62,7 +63,7 @@ class FakeElement {
 	}
 
 	getBoundingClientRect() {
-		return { bottom: 20, height: 20, left: 0, right: 100, top: 0, width: 100 };
+		return this.rect;
 	}
 
 	replaceChildren(...children) {
@@ -123,7 +124,7 @@ function createHarness() {
 		layout,
 	});
 	region.initialize();
-	return { choices, elements, handlers, messages };
+	return { choices, elements, handlers, messages, region };
 }
 
 test('Artifact Tool types are singleton containers and remain absent from Add Tool', () => {
@@ -163,6 +164,20 @@ test('switching native tools keeps one continuous viewport without a pre-hide la
 		layouts: [true],
 		tools: ['browser:new', 'terminal:new'],
 	});
+});
+
+test('native viewport starts below the complete Artifact chrome', () => {
+	const { elements, messages, region } = createHarness();
+	elements.get('soloArtifactRegion').rect = { bottom: 900, height: 900, left: 0, right: 100, top: 10, width: 100 };
+	elements.get('soloArtifactChrome').rect = { bottom: 70, height: 60, left: 0, right: 100, top: 10, width: 100 };
+	// The active item row is already in flex layout, but its parent can still
+	// expose the previous ResizeObserver measurement for this frame.
+	elements.get('soloArtifactMain').rect = { bottom: 900, height: 795, left: 0, right: 100, top: 105, width: 100 };
+	messages.length = 0;
+
+	region.flushLayout(true);
+
+	assert.equal(messages.findLast(message => message.type === 'soloArtifactLayout')?.payload.barHeight, 95);
 });
 
 test('closing the active tool activates its neighbor before releasing the old container', () => {

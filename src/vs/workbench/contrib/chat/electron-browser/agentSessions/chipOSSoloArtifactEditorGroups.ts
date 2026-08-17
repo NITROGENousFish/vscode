@@ -85,7 +85,6 @@ export class ChipOSSoloBrowserEditorGroupAdapter extends ChipOSSoloArtifactEdito
 			resource: BrowserViewUri.forId(generateUuid()),
 			options: {
 				pinned: true,
-				viewState: { url: 'about:blank' },
 			},
 		};
 	}
