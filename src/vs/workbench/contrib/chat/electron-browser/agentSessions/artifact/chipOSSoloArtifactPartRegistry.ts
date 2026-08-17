@@ -3,8 +3,8 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { Disposable, IDisposable, toDisposable } from '../../../../../base/common/lifecycle.js';
-import { Parts } from '../../../../services/layout/browser/layoutService.js';
+import { Disposable, IDisposable, toDisposable } from '../../../../../../base/common/lifecycle.js';
+import { Parts } from '../../../../../services/layout/browser/layoutService.js';
 
 export interface IChipOSSoloArtifactPartAdapter {
 	readonly kind: string;

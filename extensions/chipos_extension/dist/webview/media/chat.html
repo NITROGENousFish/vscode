@@ -336,9 +336,6 @@
         </div>
         <nav id="soloArtifactToolTabs" class="solo-artifact-tool-tabs" role="tablist" aria-label="已打开的 Artifact 工具"></nav>
         <div id="soloArtifactActiveToolBar" class="solo-artifact-active-tool-bar" aria-label="当前工具栏">
-          <button id="soloArtifactNewToolItem" class="solo-artifact-new-tool-item hidden" type="button" title="新建项目" aria-label="新建项目">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7 2h2v5h5v2H9v5H7V9H2V7h5V2z"/></svg>
-          </button>
           <div id="soloArtifactEditorCompanionActions" class="solo-artifact-editor-companion-actions hidden" aria-label="编辑器伴随区域">
             <button id="soloArtifactToggleBottomPanel" class="solo-bar-action" type="button" title="展开底部面板" aria-label="展开底部面板" aria-pressed="false">
               <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 2h12v12H2V2zm1 1v7h10V3H3zm0 8v2h10v-2H3z"/></svg>
@@ -359,27 +356,34 @@
       </header>
     </div>
     <div id="soloArtifactMain" class="solo-region-main solo-artifact-main" aria-label="当前 Artifact 工具内容">
-      <div class="solo-artifact-tool-chooser" id="soloArtifactToolChooser">
-        <strong>打开工具</strong>
-        <span>选择要在 Artifact Region 中打开的功能。</span>
-        <div class="solo-artifact-tool-choices">
-          <button class="solo-artifact-tool-choice" type="button" data-solo-artifact-create-tool="files">Editor</button>
-          <button class="solo-artifact-tool-choice" type="button" data-solo-artifact-create-tool="terminal">Terminal</button>
-          <button class="solo-artifact-tool-choice" type="button" data-solo-artifact-create-tool="browser">Browser</button>
-          <button class="solo-artifact-tool-choice" type="button" data-solo-artifact-create-tool="changes">Changes</button>
+      <section id="soloArtifactDefaultPanel" class="solo-artifact-panel solo-artifact-default-panel active" data-solo-artifact-panel="default" aria-label="Artifact 默认内容">
+        <div class="solo-artifact-tool-chooser" id="soloArtifactToolChooser">
+          <strong>暂时还没有内容！</strong>
+          <span>打开一个工具开始工作。</span>
+          <div class="solo-artifact-tool-choices">
+            <button class="solo-artifact-tool-choice" type="button" data-solo-artifact-create-tool="files">Editor</button>
+            <button class="solo-artifact-tool-choice" type="button" data-solo-artifact-create-tool="terminal">Terminal</button>
+            <button class="solo-artifact-tool-choice" type="button" data-solo-artifact-create-tool="browser">Browser</button>
+            <button class="solo-artifact-tool-choice" type="button" data-solo-artifact-create-tool="changes">Changes</button>
+          </div>
         </div>
-      </div>
-      <div class="solo-artifact-outputs" id="soloArtifactOutputs">
-        <section class="solo-artifact-outputs-section" aria-label="Agent outputs">
-          <div class="solo-artifact-outputs-heading">
-            <h3>Agent outputs</h3>
-            <span id="soloArtifactOutputCount" class="solo-artifact-output-count" title="Agent outputs">0</span>
+      </section>
+      <section class="solo-artifact-panel solo-artifact-native-panel" data-solo-artifact-panel="files" aria-label="Editor" hidden></section>
+      <section class="solo-artifact-panel solo-artifact-native-panel" data-solo-artifact-panel="terminal" aria-label="Terminal" hidden></section>
+      <section class="solo-artifact-panel solo-artifact-native-panel" data-solo-artifact-panel="browser" aria-label="Browser" hidden></section>
+      <section id="soloArtifactChangesPanel" class="solo-artifact-panel solo-artifact-changes-panel" data-solo-artifact-panel="changes" aria-label="Changes" hidden>
+        <div class="solo-artifact-outputs" id="soloArtifactOutputs">
+          <div class="solo-artifact-outputs-section" aria-label="Agent outputs">
+            <div class="solo-artifact-outputs-heading">
+              <h3>Changes</h3>
+              <span id="soloArtifactOutputCount" class="solo-artifact-output-count" title="Changes">0</span>
+            </div>
+            <div id="soloArtifactOutputItems" class="solo-artifact-output-items">
+              <p class="solo-artifact-output-empty">暂时还没有内容！</p>
+            </div>
           </div>
-          <div id="soloArtifactOutputItems" class="solo-artifact-output-items">
-            <p class="solo-artifact-output-empty">预览、报告和生成文件会显示在这里。</p>
-          </div>
-        </section>
-      </div>
+        </div>
+      </section>
     </div>
   </aside>
   </main>

@@ -3,13 +3,13 @@
  *  Licensed under the MIT License. See License.txt in the project root for license information.
  *--------------------------------------------------------------------------------------------*/
 
-import { Disposable, IDisposable } from '../../../../../base/common/lifecycle.js';
-import { generateUuid } from '../../../../../base/common/uuid.js';
-import { BrowserViewUri } from '../../../../../platform/browserView/common/browserViewUri.js';
-import { EditorInput } from '../../../../common/editor/editorInput.js';
-import { EditorGroupLayout, GroupDirection, GroupsArrangement, IEditorGroup, IEditorGroupsService } from '../../../../services/editor/common/editorGroupsService.js';
-import { IEditorService } from '../../../../services/editor/common/editorService.js';
-import { BrowserEditorInput } from '../../../browserView/common/browserEditorInput.js';
+import { Disposable, IDisposable } from '../../../../../../base/common/lifecycle.js';
+import { generateUuid } from '../../../../../../base/common/uuid.js';
+import { BrowserViewUri } from '../../../../../../platform/browserView/common/browserViewUri.js';
+import { EditorInput } from '../../../../../common/editor/editorInput.js';
+import { EditorGroupLayout, GroupDirection, GroupsArrangement, IEditorGroup, IEditorGroupsService } from '../../../../../services/editor/common/editorGroupsService.js';
+import { IEditorService } from '../../../../../services/editor/common/editorService.js';
+import { BrowserEditorInput } from '../../../../browserView/common/browserEditorInput.js';
 
 export type ChipOSSoloArtifactEditorKind = 'browser' | 'files';
 

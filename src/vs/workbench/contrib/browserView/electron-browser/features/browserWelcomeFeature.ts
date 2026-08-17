@@ -41,13 +41,18 @@ export class BrowserWelcomeFeature extends BrowserEditorContribution {
 		iconContainer.appendChild(renderIcon(Codicon.globe));
 		content.appendChild(iconContainer);
 
+		const chipOSArtifactBrowserActive = contextKeyService.getContextKeyValue<boolean>('chiposSoloArtifactBrowserActive') === true;
 		const title = $('.browser-welcome-title');
-		title.textContent = localize('browser.welcomeTitle', "Browser");
+		title.textContent = chipOSArtifactBrowserActive
+			? localize('chipos.browser.welcomeTitle', "暂无网页预览")
+			: localize('browser.welcomeTitle', "Browser");
 		content.appendChild(title);
 
 		const subtitle = $('.browser-welcome-subtitle');
 		const chatEnabled = contextKeyService.getContextKeyValue<boolean>(ChatContextKeys.enabled.key);
-		subtitle.textContent = chatEnabled
+		subtitle.textContent = chipOSArtifactBrowserActive
+			? localize('chipos.browser.welcomeSubtitle', "输入 URL 或等待 AI 生成可预览的内容。")
+			: chatEnabled
 			? localize('browser.welcomeSubtitleChat', "Use Add Element to Chat to reference UI elements in chat prompts.")
 			: localize('browser.welcomeSubtitle', "Enter a URL above to get started.");
 		content.appendChild(subtitle);

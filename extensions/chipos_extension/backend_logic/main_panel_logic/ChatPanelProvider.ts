@@ -660,26 +660,6 @@ export class ChatPanelProvider implements vscode.WebviewViewProvider {
         );
         break;
 
-      case 'soloArtifactTool': {
-        const data = typeof msg.data === 'object' && msg.data ? msg.data as Record<string, unknown> : msg;
-        const kind = String(data.kind || data.tool || '');
-        if (!isSoloArtifactToolKind(kind)) {
-          console.warn(`[ChipOS] Ignoring unknown SOLO tool kind '${kind}'`);
-          break;
-        }
-        const action = data.action === 'new' || data.action === 'close' ? data.action : 'activate';
-        const options: { action: 'new' | 'activate' | 'close'; kind: SoloArtifactToolKind } = {
-          action,
-          kind,
-        };
-        try {
-          await vscode.commands.executeCommand('workbench.action.chipos.soloArtifactTool', options);
-        } catch (error) {
-          console.warn(`[ChipOS] SOLO tool relay failed: ${String(error)}`);
-        }
-        break;
-      }
-
       case 'soloArtifactToolMenu': {
         const data = typeof msg.data === 'object' && msg.data ? msg.data as Record<string, unknown> : msg;
         const x = Number(data.x);
@@ -699,7 +679,7 @@ export class ChatPanelProvider implements vscode.WebviewViewProvider {
         break;
       }
 
-      case 'soloArtifactLayout': {
+      case 'soloArtifactState': {
         const data = typeof msg.data === 'object' && msg.data ? msg.data as Record<string, unknown> : msg;
         const rawMainBounds = typeof data.mainBounds === 'object' && data.mainBounds !== null
           ? data.mainBounds as Record<string, unknown>
@@ -711,15 +691,39 @@ export class ChatPanelProvider implements vscode.WebviewViewProvider {
         const mainBounds = Number.isFinite(height) && Number.isFinite(left) && Number.isFinite(top) && Number.isFinite(width)
           ? { height, left, top, width }
           : undefined;
+        const activeKind = data.activeKind === 'default' || isSoloArtifactToolKind(data.activeKind)
+          ? data.activeKind
+          : 'default';
+        const openKinds = Array.isArray(data.openKinds)
+          ? Array.from(new Set(data.openKinds.filter(isSoloArtifactToolKind)))
+          : [];
+        const rawIntent = typeof data.intent === 'object' && data.intent !== null
+          ? data.intent as Record<string, unknown>
+          : undefined;
+        const intentKind = rawIntent?.kind;
+        const intentAction = rawIntent?.action;
+        const intentId = Number(rawIntent?.id);
+        const intent = isSoloArtifactToolKind(intentKind)
+          && (intentAction === 'activate' || intentAction === 'close' || intentAction === 'new')
+          && Number.isFinite(intentId)
+          ? { action: intentAction, id: intentId, kind: intentKind }
+          : undefined;
+        const revision = Number(data.revision);
         try {
-          await vscode.commands.executeCommand('workbench.action.chipos.soloArtifactLayout', {
+          await vscode.commands.executeCommand('workbench.action.chipos.soloArtifactState', {
+            activeKind,
+            artifactVisible: data.artifactVisible === true,
             bottomPanelVisible: !!data.bottomPanelVisible,
+            intent,
             mainBounds,
+            nativeToolVisible: data.nativeToolVisible === true,
+            openKinds,
+            revision: Number.isFinite(revision) ? revision : 0,
             rightSideBarVisible: !!data.rightSideBarVisible,
-            visible: !!data.visible,
+            sourceId: typeof data.sourceId === 'string' ? data.sourceId : 'legacy',
           });
         } catch (error) {
-          console.warn(`[ChipOS] SOLO tool layout relay failed: ${String(error)}`);
+          console.warn(`[ChipOS] SOLO Artifact state relay failed: ${String(error)}`);
         }
         break;
       }

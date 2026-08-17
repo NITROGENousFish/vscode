@@ -539,7 +539,10 @@ MenuRegistry.appendMenuItem(MenuId.EditorTitle, {
 	},
 	group: 'navigation',
 	order: 1,
-	when: ContextKeyExpr.and(BROWSER_EDITOR_ACTIVE, IsSessionsWindowContext)
+	when: ContextKeyExpr.and(
+		BROWSER_EDITOR_ACTIVE,
+		ContextKeyExpr.or(IsSessionsWindowContext, ContextKeyExpr.has('chiposSoloArtifactBrowserActive')),
+	)
 });
 
 registerAction2(QuickOpenBrowserAction);

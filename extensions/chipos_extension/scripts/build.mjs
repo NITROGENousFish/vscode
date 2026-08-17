@@ -10,7 +10,7 @@ const mediaOutput = path.join(outputRoot, 'webview', 'media');
 const read = relativePath => readFile(path.join(extensionRoot, relativePath), 'utf8');
 
 async function buildWebviewAssets() {
-	const [shell, historyRegion, conversationMain, artifactRegion, conversationStyles, historyStyles, soloStyles, surfaceTransitionStyles] = await Promise.all([
+	const [shell, historyRegion, conversationMain, artifactRegion, conversationStyles, historyStyles, soloStyles, artifactStyles, surfaceTransitionStyles] = await Promise.all([
 		read('frontendview/shell/chat.template.html'),
 		read('frontendview/solo_view/history_region/history_region.html'),
 		read('frontendview/shared/main_panel/main_panel.html'),
@@ -18,6 +18,7 @@ async function buildWebviewAssets() {
 		read('frontendview/shared/main_panel/main_panel.css'),
 		read('frontendview/ide_extension_view/history/history.css'),
 		read('frontendview/solo_view/solo_view.css'),
+		read('frontendview/solo_view/artifact_region/artifact_region.css'),
 		read('frontendview/solo_view/surface_transition/surface_transition.css'),
 	]);
 
@@ -25,7 +26,7 @@ async function buildWebviewAssets() {
 		.replace('<!-- SOLO_HISTORY_REGION -->', historyRegion.trim())
 		.replace('<!-- SOLO_CONVERSATION_MAIN -->', conversationMain.trim())
 		.replace('<!-- SOLO_ARTIFACT_REGION -->', artifactRegion.trim());
-	const css = [conversationStyles, historyStyles, soloStyles, surfaceTransitionStyles].join('\n');
+	const css = [conversationStyles, historyStyles, soloStyles, artifactStyles, surfaceTransitionStyles].join('\n');
 
 	await Promise.all([
 		writeFile(path.join(mediaOutput, 'chat.html'), html),

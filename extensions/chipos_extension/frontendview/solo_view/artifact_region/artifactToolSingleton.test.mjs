@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { test } from 'node:test';
+import { createArtifactPanelModel } from './artifactPanelModel.js';
+import { createArtifactRegion } from './index.js';
 
 const artifactRegionSource = await readFile(new URL('./index.js', import.meta.url), 'utf8');
-const { createArtifactRegion } = await import(`data:text/javascript;base64,${Buffer.from(artifactRegionSource).toString('base64')}`);
+const artifactHtml = await readFile(new URL('./artifact_region.html', import.meta.url), 'utf8');
 
 class FakeClassList {
 	#values = new Set();
@@ -43,6 +45,7 @@ class FakeElement {
 		this.children = [];
 		this.classList = new FakeClassList();
 		this.dataset = {};
+		this.hidden = false;
 		this.listeners = new Map();
 		this.attributes = new Map();
 		this.rect = { bottom: 20, height: 20, left: 0, right: 100, top: 0, width: 100 };
@@ -66,16 +69,8 @@ class FakeElement {
 		return target === this || this.children.some(child => child?.contains?.(target));
 	}
 
-	focus() {
-		globalThis.document.activeElement = this;
-	}
-
 	getBoundingClientRect() {
 		return this.rect;
-	}
-
-	getAttribute(name) {
-		return this.attributes.get(name);
 	}
 
 	replaceChildren(...children) {
@@ -93,7 +88,6 @@ function createHarness() {
 		'soloArtifactCollapse',
 		'soloArtifactEditorCompanionActions',
 		'soloArtifactMain',
-		'soloArtifactNewToolItem',
 		'soloArtifactOutputCount',
 		'soloArtifactOutputItems',
 		'soloArtifactRegion',
@@ -108,11 +102,24 @@ function createHarness() {
 		choice.dataset.soloArtifactCreateTool = kind;
 		return choice;
 	});
+	const panels = ['default', 'files', 'terminal', 'browser', 'changes'].map(kind => {
+		const panel = new FakeElement();
+		panel.dataset.soloArtifactPanel = kind;
+		return panel;
+	});
 	globalThis.document = {
 		body: new FakeElement('body'),
 		createElement: () => new FakeElement(),
 		getElementById: id => elements.get(id),
-		querySelectorAll: selector => selector === '[data-solo-artifact-create-tool]' ? choices : [],
+		querySelectorAll: selector => {
+			if (selector === '[data-solo-artifact-create-tool]') {
+				return choices;
+			}
+			if (selector === '[data-solo-artifact-panel]') {
+				return panels;
+			}
+			return [];
+		},
 	};
 	globalThis.requestAnimationFrame = callback => {
 		callback();
@@ -122,9 +129,10 @@ function createHarness() {
 
 	const handlers = new Map();
 	const messages = [];
+	let layoutCallbacks;
 	const layout = {
-		apply() { },
-		configure() { },
+		apply() { layoutCallbacks?.onApplied?.(false); },
+		configure(callbacks) { layoutCallbacks = callbacks; },
 		state: { artifactVisible: true, surfaceMode: 'solo' },
 		toggle() { },
 	};
@@ -134,124 +142,89 @@ function createHarness() {
 		layout,
 	});
 	region.initialize();
-	return { choices, elements, handlers, messages, region };
+	return { choices, elements, handlers, messages, panels, region };
 }
 
-test('Artifact Tool types are singleton containers and remain absent from Add Tool', () => {
-	for (const [index, kind] of ['files', 'terminal', 'browser'].entries()) {
-		const { choices, elements, messages } = createHarness();
-		choices[index].click();
-		choices[index].click();
-		elements.get('soloArtifactAddTool').click();
-
-		const toolMessages = messages.filter(message => message.type === 'soloArtifactTool');
-		const menuMessage = messages.findLast(message => message.type === 'soloArtifactToolMenu');
-		assert.deepStrictEqual({
-			actions: toolMessages.map(message => message.payload.action),
-			kind,
-			openKinds: menuMessage?.payload.openKinds,
-			position: menuMessage && { x: menuMessage.payload.x, y: menuMessage.payload.y },
-			tabCount: elements.get('soloArtifactToolTabs').children.length,
-		}, {
-			actions: [kind === 'files' ? 'activate' : 'new', 'activate'],
-			kind,
-			openKinds: [kind],
-			position: { x: 100, y: 24 },
-			tabCount: 1,
-		});
-	}
-});
-
-test('switching native tools keeps one continuous viewport without a pre-hide layout', () => {
-	const { choices, messages } = createHarness();
-	messages.length = 0;
-
-	choices[2].click();
-	choices[1].click();
-
+test('Artifact panel model emits one atomic state transition for open, switch, and close', () => {
+	const model = createArtifactPanelModel();
+	model.open('browser');
+	assert.deepStrictEqual(model.snapshot(), {
+		activeKind: 'browser',
+		bottomPanelVisible: false,
+		editorState: { hasBrowserEditors: false, hasEditorEditors: false },
+		nativeToolVisible: true,
+		openKinds: ['browser'],
+		pendingIntent: { action: 'new', id: 1, kind: 'browser' },
+		revision: 1,
+		rightSideBarVisible: false,
+		sourceId: model.snapshot().sourceId,
+	});
+	model.open('changes');
+	model.close('changes');
+	assert.deepStrictEqual(model.snapshot().activeKind, 'browser');
+	model.close('browser');
 	assert.deepStrictEqual({
-		layouts: messages.filter(message => message.type === 'soloArtifactLayout').map(message => message.payload.visible),
-		tools: messages.filter(message => message.type === 'soloArtifactTool').map(message => `${message.payload.kind}:${message.payload.action}`),
+		activeKind: model.snapshot().activeKind,
+		nativeToolVisible: model.snapshot().nativeToolVisible,
+		openKinds: model.snapshot().openKinds,
 	}, {
-		layouts: [true],
-		tools: ['browser:new', 'terminal:new'],
+		activeKind: 'default',
+		nativeToolVisible: false,
+		openKinds: [],
 	});
 });
 
-test('native viewport receives the exact Artifact Main bounds', () => {
-	const { elements, messages, region } = createHarness();
+test('Browser owns page creation inside the native editor title row', () => {
+	const { choices, elements, messages } = createHarness();
+	messages.length = 0;
+	choices[2].click();
+	choices[2].click();
+
+	const states = messages.filter(message => message.type === 'soloArtifactState');
+	assert.deepStrictEqual(states.map(message => message.payload.intent?.action), ['new', 'activate']);
+	assert.equal(elements.get('soloArtifactToolTabs').children.length, 1);
+	assert.doesNotMatch(artifactHtml, /soloArtifactNewToolItem/);
+	assert.doesNotMatch(artifactRegionSource, /createToolItem|supportsNewItem/);
+});
+
+test('Changes and Default are persistent equal panels under Artifact Main', () => {
+	const { choices, elements, panels } = createHarness();
+	const [defaultPanel, filesPanel, terminalPanel, browserPanel, changesPanel] = panels;
+	choices[3].click();
+	assert.equal(changesPanel.hidden, false);
+	assert.equal(defaultPanel.hidden, true);
+	assert.equal(filesPanel.hidden, true);
+	assert.equal(terminalPanel.hidden, true);
+	assert.equal(browserPanel.hidden, true);
+
+	const [changesShell] = elements.get('soloArtifactToolTabs').children;
+	changesShell.children[1].click();
+	assert.equal(defaultPanel.hidden, false);
+	assert.equal(changesPanel.hidden, true);
+	assert.match(artifactHtml, /data-solo-artifact-panel="(?:default|files|terminal|browser|changes)"/);
+});
+
+test('native viewport receives the exact Artifact Main bounds in the same state message', () => {
+	const { choices, elements, messages, region } = createHarness();
+	choices[2].click();
 	elements.get('soloArtifactMain').rect = { bottom: 795, height: 640, left: 721, right: 1440, top: 155, width: 719 };
 	messages.length = 0;
-
 	region.flushLayout(true);
 
-	assert.deepStrictEqual(messages.findLast(message => message.type === 'soloArtifactLayout')?.payload.mainBounds, {
+	const state = messages.findLast(message => message.type === 'soloArtifactState')?.payload;
+	assert.deepStrictEqual(state.mainBounds, {
 		height: 640,
 		left: 721,
 		top: 155,
 		width: 719,
 	});
+	assert.equal(state.activeKind, 'browser');
+	assert.equal(state.nativeToolVisible, true);
 });
 
-test('closing the active tool activates its neighbor before hiding the old entry', () => {
-	const { choices, elements, messages } = createHarness();
-	choices[2].click();
-	choices[1].click();
-	messages.length = 0;
-
-	const [browserShell] = elements.get('soloArtifactToolTabs').children;
-	browserShell.children[0].click();
-	messages.length = 0;
-	browserShell.children[1].click();
-
-	assert.deepStrictEqual(
-		messages.filter(message => message.type === 'soloArtifactTool').map(message => `${message.payload.kind}:${message.payload.action}`),
-		['terminal:activate', 'browser:close'],
-	);
-});
-
-test('editor state selects the outer tool without drawing item tabs', () => {
-	const { choices, elements, handlers, messages } = createHarness();
-	choices[2].click();
-	handlers.get('soloArtifactEditorState')?.({
-		activeKind: 'browser',
-		hasBrowserEditors: true,
-		hasEditorEditors: true,
-	});
-	messages.length = 0;
-
-	elements.get('soloArtifactNewToolItem').click();
-
-	assert.deepStrictEqual({
-		newHidden: elements.get('soloArtifactNewToolItem').classList.contains('hidden'),
-		tabCount: elements.get('soloArtifactToolTabs').children.length,
-		tools: messages.filter(message => message.type === 'soloArtifactTool').map(message => message.payload),
-	}, {
-		newHidden: false,
-		tabCount: 1,
-		tools: [{ action: 'new', kind: 'browser' }],
-	});
-	assert.doesNotMatch(artifactRegionSource, /soloArtifactToolItemTabs|closeItem|activeItemId|replaceEditorGroups/);
-});
-
-test('closing a tool never closes or identifies a native editor input', () => {
-	const { choices, elements, handlers, messages } = createHarness();
-	choices[2].click();
-	messages.length = 0;
-
-	const [browserShell] = elements.get('soloArtifactToolTabs').children;
-	browserShell.children[1].click();
-	handlers.get('soloArtifactEditorState')?.({
-		hasBrowserEditors: true,
-		hasEditorEditors: false,
-	});
-	choices[2].click();
-
-	assert.deepStrictEqual(
-		messages.filter(message => message.type === 'soloArtifactTool').map(message => message.payload),
-		[
-			{ action: 'close', kind: 'browser' },
-			{ action: 'activate', kind: 'browser' },
-		],
-	);
+test('stale native editor state cannot reopen a closed Artifact panel', () => {
+	const model = createArtifactPanelModel();
+	model.applyEditorState({ activeKind: 'browser', hasBrowserEditors: true });
+	assert.deepStrictEqual(model.snapshot().openKinds, []);
+	assert.equal(model.snapshot().activeKind, 'default');
 });

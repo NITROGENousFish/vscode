@@ -15,8 +15,8 @@ import { IEditorService } from '../../../../services/editor/common/editorService
 import { Parts } from '../../../../services/layout/browser/layoutService.js';
 import { createEditorParts, registerTestEditor, TestFileEditorInput, workbenchInstantiationService, workbenchTeardown } from '../../../../test/browser/workbenchTestServices.js';
 import { BrowserEditorInput } from '../../../browserView/common/browserEditorInput.js';
-import { ChipOSSoloArtifactEditorGroupController, getChipOSSoloArtifactEditorKind } from '../../electron-browser/agentSessions/chipOSSoloArtifactEditorGroups.js';
-import { ChipOSSoloArtifactPartRegistry } from '../../electron-browser/agentSessions/chipOSSoloArtifactPartRegistry.js';
+import { ChipOSSoloArtifactEditorGroupController, getChipOSSoloArtifactEditorKind } from '../../electron-browser/agentSessions/artifact/chipOSSoloArtifactEditorGroups.js';
+import { ChipOSSoloArtifactPartRegistry } from '../../electron-browser/agentSessions/artifact/chipOSSoloArtifactPartRegistry.js';
 
 suite('ChipOSSoloArtifactPartRegistry', () => {
 	const disposables = ensureNoDisposablesAreLeakedInTestSuite();

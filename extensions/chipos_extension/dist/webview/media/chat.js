@@ -7096,247 +7096,184 @@ ${content}</tr>
     return { initialize, renderActions, requestTitleBarLayout };
   }
 
-  // frontendview/solo_view/artifact_region/index.js
-  var TOOL_DEFINITIONS = Object.freeze({
-    files: { iconPath: "M2 2h12v12H2V2Zm1.5 1.5v9h3v-9h-3Zm4.5 0v9h4v-9h-4Z", label: "Editor", supportsNewItem: true },
+  // frontendview/solo_view/artifact_region/toolDefinitions.js
+  var ARTIFACT_TOOL_DEFINITIONS = Object.freeze({
+    files: { iconPath: "M2 2h12v12H2V2Zm1.5 1.5v9h3v-9h-3Zm4.5 0v9h4v-9h-4Z", label: "Editor" },
     terminal: { iconPath: "M2 3h12v10H2V3Zm1.5 1.5v7h9v-7h-9Zm1 1 2 2-2 2 1 1 3-3-3-3-1 1Zm4 4h3V11h-3V9.5Z", label: "Terminal" },
-    browser: { iconPath: "M8 1.5A6.5 6.5 0 1 1 8 14.5 6.5 6.5 0 0 1 8 1.5Zm-4.7 5.75h2.05c.08-1.5.42-2.87.95-3.86a5.03 5.03 0 0 0-3 3.86Zm0 1.5a5.03 5.03 0 0 0 3 3.86 9.6 9.6 0 0 1-.95-3.86H3.3Zm3.56-1.5h2.28C9 4.62 8.28 3 8 3s-1 1.62-1.14 4.25Zm0 1.5C7 11.38 7.72 13 8 13s1-1.62 1.14-4.25H6.86Zm3.79-1.5h2.05a5.03 5.03 0 0 0-3-3.86c.53.99.87 2.36.95 3.86Zm0 1.5a9.6 9.6 0 0 1-.95 3.86 5.03 5.03 0 0 0 3-3.86h-2.05Z", label: "Browser", supportsNewItem: true },
+    browser: { iconPath: "M8 1.5A6.5 6.5 0 1 1 8 14.5 6.5 6.5 0 0 1 8 1.5Zm-4.7 5.75h2.05c.08-1.5.42-2.87.95-3.86a5.03 5.03 0 0 0-3 3.86Zm0 1.5a5.03 5.03 0 0 0 3 3.86 9.6 9.6 0 0 1-.95-3.86H3.3Zm3.56-1.5h2.28C9 4.62 8.28 3 8 3s-1 1.62-1.14 4.25Zm0 1.5C7 11.38 7.72 13 8 13s1-1.62 1.14-4.25H6.86Zm3.79-1.5h2.05a5.03 5.03 0 0 0-3-3.86c.53.99.87 2.36.95 3.86Zm0 1.5a9.6 9.6 0 0 1-.95 3.86 5.03 5.03 0 0 0 3-3.86h-2.05Z", label: "Browser" },
     changes: { iconPath: "M3 2h1.5v8.4l1.8-1.8 1.05 1.05L3.75 13.3.15 9.65 1.2 8.6 3 10.4V2Zm8.5.7 3.6 3.65-1.05 1.05-1.8-1.8V14h-1.5V5.6L8.95 7.4 7.9 6.35 11.5 2.7Z", label: "Changes" }
   });
-  var NATIVE_TOOL_KINDS = /* @__PURE__ */ new Set(["files", "terminal", "browser"]);
-  function createArtifactRegion({ bus: bus2, host: host2, layout: layout2 }) {
-    const artifactOutputs = /* @__PURE__ */ new Map();
-    const toolGroups = /* @__PURE__ */ new Map();
-    let activeToolKind = "";
-    let layoutFrame = 0;
-    let lastLayout = "";
-    let nativeBottomPanelVisible = false;
-    let nativeRightSideBarVisible = false;
+  var ARTIFACT_NATIVE_TOOL_KINDS = /* @__PURE__ */ new Set(["files", "terminal", "browser"]);
+  function isArtifactToolKind(kind) {
+    return Object.hasOwn(ARTIFACT_TOOL_DEFINITIONS, kind);
+  }
+
+  // frontendview/solo_view/artifact_region/artifactPanelModel.js
+  function createArtifactPanelModel() {
+    const openKinds = [];
+    const sourceId = globalThis.crypto?.randomUUID?.() ?? `artifact-${Date.now()}-${Math.random().toString(16).slice(2)}`;
+    let activeKind = "default";
+    let bottomPanelVisible = false;
+    let rightSideBarVisible = false;
+    let revision = 0;
+    let pendingIntent;
     let editorState = {
       hasBrowserEditors: false,
       hasEditorEditors: false
     };
-    function ensureGroup(kind) {
-      const definition = TOOL_DEFINITIONS[kind];
-      if (!definition) {
-        return void 0;
-      }
-      let group = toolGroups.get(kind);
-      if (!group) {
-        group = {
-          kind,
-          label: definition.label,
-          supportsNewItem: definition.supportsNewItem === true
-        };
-        toolGroups.set(kind, group);
-      }
-      return group;
+    function commit(intent) {
+      revision += 1;
+      pendingIntent = intent ? { ...intent, id: revision } : void 0;
     }
-    function isArtifactNativeToolVisible(kind = activeToolKind) {
-      return layout2.state.surfaceMode === "solo" && layout2.state.artifactVisible && toolGroups.has(kind) && NATIVE_TOOL_KINDS.has(kind);
+    function open(kind) {
+      if (!isArtifactToolKind(kind)) {
+        return false;
+      }
+      const alreadyOpen = openKinds.includes(kind);
+      if (!alreadyOpen) {
+        openKinds.push(kind);
+      }
+      activeKind = kind;
+      const action = !alreadyOpen && (kind === "terminal" || kind === "browser" && !editorState.hasBrowserEditors) ? "new" : "activate";
+      commit({ action, kind });
+      return true;
     }
-    function emitLayout(force = false, visibleOverride) {
-      const main = document.getElementById("soloArtifactMain");
-      if (!main) {
-        return;
+    function activate(kind) {
+      if (!openKinds.includes(kind)) {
+        return false;
       }
-      const regionVisible = layout2.state.surfaceMode === "solo" && layout2.state.artifactVisible;
-      const visible = typeof visibleOverride === "boolean" ? visibleOverride : isArtifactNativeToolVisible();
-      const mainRect = main.getBoundingClientRect();
-      const mainBounds = regionVisible && mainRect.width > 0 && mainRect.height > 0 ? {
-        height: Math.max(0, Math.round(mainRect.height)),
-        left: Math.round(mainRect.left),
-        top: Math.round(mainRect.top),
-        width: Math.max(0, Math.round(mainRect.width))
-      } : void 0;
-      const payload = {
-        bottomPanelVisible: nativeBottomPanelVisible,
-        mainBounds,
-        rightSideBarVisible: nativeRightSideBarVisible,
-        visible
-      };
-      const serialized = JSON.stringify(payload);
-      if (force || serialized !== lastLayout) {
-        lastLayout = serialized;
-        host2.send("soloArtifactLayout", payload);
-      }
+      activeKind = kind;
+      commit({ action: "activate", kind });
+      return true;
     }
-    function flushLayout(force = false, visibleOverride) {
-      if (layoutFrame) {
-        cancelAnimationFrame(layoutFrame);
+    function close2(kind) {
+      const index = openKinds.indexOf(kind);
+      if (index < 0) {
+        return false;
       }
-      layoutFrame = 0;
-      emitLayout(force, visibleOverride);
-    }
-    function scheduleLayout(force = false) {
-      if (layoutFrame) {
-        cancelAnimationFrame(layoutFrame);
-      }
-      layoutFrame = requestAnimationFrame(() => {
-        layoutFrame = 0;
-        emitLayout(force);
-      });
-    }
-    function sendTool(kind, action) {
-      if (!TOOL_DEFINITIONS[kind]) {
-        return;
-      }
-      host2.send("soloArtifactTool", { action, kind });
-      flushLayout();
-    }
-    function activateTool(kind, notifyHost = true) {
-      if (!toolGroups.has(kind)) {
-        return;
-      }
-      activeToolKind = kind;
-      renderToolState();
-      if (notifyHost) {
-        sendTool(kind, "activate");
-      }
-    }
-    function createTool(kind) {
-      if (toolGroups.has(kind)) {
-        activateTool(kind);
-        return;
-      }
-      if (!ensureGroup(kind)) {
-        return;
-      }
-      activeToolKind = kind;
-      renderToolState();
-      const action = kind === "files" || kind === "changes" || kind === "browser" && editorState.hasBrowserEditors ? "activate" : "new";
-      sendTool(kind, action);
-    }
-    function closeTool(kind) {
-      if (!toolGroups.has(kind)) {
-        return;
-      }
-      const wasActive = activeToolKind === kind;
-      toolGroups.delete(kind);
+      const wasActive = activeKind === kind;
+      openKinds.splice(index, 1);
       if (wasActive) {
-        const remainingKinds = Array.from(toolGroups.keys());
-        activeToolKind = remainingKinds[remainingKinds.length - 1] || "";
+        activeKind = openKinds[Math.min(index, openKinds.length - 1)] || "default";
       }
-      renderToolState();
-      if (wasActive && activeToolKind) {
-        sendTool(activeToolKind, "activate");
-      }
-      host2.send("soloArtifactTool", { action: "close", kind });
-      if (!wasActive || !activeToolKind) {
-        flushLayout();
-      }
+      commit(wasActive ? { action: "close", kind } : void 0);
+      return true;
     }
-    function createToolItem() {
-      const group = toolGroups.get(activeToolKind);
-      if (group?.supportsNewItem) {
-        sendTool(activeToolKind, "new");
-      }
-    }
-    function toggleNativeCompanion(companion) {
+    function toggleCompanion(companion) {
       if (companion === "bottomPanel") {
-        nativeBottomPanelVisible = !nativeBottomPanelVisible;
+        bottomPanelVisible = !bottomPanelVisible;
+      } else if (companion === "rightSideBar") {
+        rightSideBarVisible = !rightSideBarVisible;
       } else {
-        nativeRightSideBarVisible = !nativeRightSideBarVisible;
+        return false;
       }
-      renderToolState();
-      flushLayout(true);
-    }
-    function createToolIcon(kind) {
-      const icon = document.createElement("span");
-      icon.className = "solo-artifact-tool-icon";
-      icon.setAttribute("aria-hidden", "true");
-      icon.innerHTML = `<svg viewBox="0 0 16 16" fill="currentColor"><path d="${TOOL_DEFINITIONS[kind]?.iconPath || ""}"/></svg>`;
-      return icon;
-    }
-    function requestToolMenu() {
-      const button = document.getElementById("soloArtifactAddTool");
-      if (!button) {
-        return;
-      }
-      const rect = button.getBoundingClientRect();
-      host2.send("soloArtifactToolMenu", {
-        openKinds: Array.from(toolGroups.keys()),
-        x: Math.round(rect.right),
-        y: Math.round(rect.bottom + 4)
-      });
-    }
-    function renderToolState() {
-      const toolTabs = document.getElementById("soloArtifactToolTabs");
-      const newToolItem = document.getElementById("soloArtifactNewToolItem");
-      const editorCompanionActions = document.getElementById("soloArtifactEditorCompanionActions");
-      if (!toolTabs) {
-        return;
-      }
-      toolTabs.replaceChildren(...Array.from(toolGroups.values()).map((group) => {
-        const shell = document.createElement("div");
-        shell.className = "solo-artifact-tool-tab-shell";
-        const button = document.createElement("button");
-        const selected = group.kind === activeToolKind;
-        shell.classList.toggle("active", selected);
-        button.type = "button";
-        button.className = "solo-artifact-tool-tab";
-        button.dataset.soloArtifactToolKind = group.kind;
-        button.setAttribute("role", "tab");
-        button.setAttribute("aria-selected", String(selected));
-        button.tabIndex = selected ? 0 : -1;
-        const label = document.createElement("span");
-        label.className = "solo-artifact-tool-tab-label";
-        label.textContent = group.label;
-        button.append(createToolIcon(group.kind), label);
-        button.addEventListener("click", () => activateTool(group.kind));
-        const close2 = document.createElement("button");
-        close2.type = "button";
-        close2.className = "solo-artifact-tool-close";
-        close2.setAttribute("aria-label", `\u5173\u95ED ${group.label}`);
-        close2.title = `\u5173\u95ED ${group.label}`;
-        close2.textContent = "\xD7";
-        close2.addEventListener("click", () => closeTool(group.kind));
-        shell.append(button, close2);
-        return shell;
-      }));
-      const activeGroup = toolGroups.get(activeToolKind);
-      newToolItem?.classList.toggle("hidden", !activeGroup?.supportsNewItem);
-      newToolItem?.setAttribute("title", `\u65B0\u5EFA ${activeGroup?.label || "\u9879\u76EE"}`);
-      newToolItem?.setAttribute("aria-label", `\u65B0\u5EFA ${activeGroup?.label || "\u9879\u76EE"}`);
-      document.body.classList.toggle("solo-artifact-has-tool", !!activeGroup);
-      document.body.classList.toggle("solo-artifact-has-active-tool-bar", !!activeGroup?.supportsNewItem || activeToolKind === "files");
-      editorCompanionActions?.classList.toggle("hidden", activeToolKind !== "files");
-      const bottomPanelButton = document.getElementById("soloArtifactToggleBottomPanel");
-      bottomPanelButton?.setAttribute("aria-pressed", String(nativeBottomPanelVisible));
-      bottomPanelButton?.setAttribute("title", nativeBottomPanelVisible ? "\u6536\u8D77\u5E95\u90E8\u9762\u677F" : "\u5C55\u5F00\u5E95\u90E8\u9762\u677F");
-      bottomPanelButton?.setAttribute("aria-label", nativeBottomPanelVisible ? "\u6536\u8D77\u5E95\u90E8\u9762\u677F" : "\u5C55\u5F00\u5E95\u90E8\u9762\u677F");
-      const rightSideBarButton = document.getElementById("soloArtifactToggleRightSideBar");
-      rightSideBarButton?.setAttribute("aria-pressed", String(nativeRightSideBarVisible));
-      rightSideBarButton?.setAttribute("title", nativeRightSideBarVisible ? "\u6536\u8D77\u53F3\u4FA7\u8FB9\u680F" : "\u5C55\u5F00\u53F3\u4FA7\u8FB9\u680F");
-      rightSideBarButton?.setAttribute("aria-label", nativeRightSideBarVisible ? "\u6536\u8D77\u53F3\u4FA7\u8FB9\u680F" : "\u5C55\u5F00\u53F3\u4FA7\u8FB9\u680F");
-      layout2.apply();
-      scheduleLayout();
+      commit();
+      return true;
     }
     function applyEditorState(data) {
       if (!data || typeof data !== "object") {
-        return;
+        return false;
       }
       editorState = {
         hasBrowserEditors: data.hasBrowserEditors === true,
         hasEditorEditors: data.hasEditorEditors === true
       };
-      if (data.activeKind === "files" || data.activeKind === "browser") {
-        ensureGroup(data.activeKind);
-        activeToolKind = data.activeKind;
+      if ((data.activeKind === "files" || data.activeKind === "browser") && openKinds.includes(data.activeKind)) {
+        activeKind = data.activeKind;
       }
-      renderToolState();
-      flushLayout();
+      return true;
     }
-    function renderArtifactOutputs() {
+    function snapshot() {
+      return {
+        activeKind,
+        bottomPanelVisible,
+        editorState: { ...editorState },
+        nativeToolVisible: ARTIFACT_NATIVE_TOOL_KINDS.has(activeKind),
+        openKinds: [...openKinds],
+        pendingIntent: pendingIntent ? { ...pendingIntent } : void 0,
+        revision,
+        rightSideBarVisible,
+        sourceId
+      };
+    }
+    function acknowledgeIntent(id) {
+      if (pendingIntent?.id === id) {
+        pendingIntent = void 0;
+      }
+    }
+    return { acknowledgeIntent, activate, applyEditorState, close: close2, open, snapshot, toggleCompanion };
+  }
+
+  // frontendview/solo_view/artifact_region/artifactPanelView.js
+  function createArtifactPanelView({ model, onActivate, onClose }) {
+    function createToolIcon(kind) {
+      const icon = document.createElement("span");
+      icon.className = "solo-artifact-tool-icon";
+      icon.setAttribute("aria-hidden", "true");
+      icon.innerHTML = `<svg viewBox="0 0 16 16" fill="currentColor"><path d="${ARTIFACT_TOOL_DEFINITIONS[kind]?.iconPath || ""}"/></svg>`;
+      return icon;
+    }
+    function render2() {
+      const state = model.snapshot();
+      const toolTabs = document.getElementById("soloArtifactToolTabs");
+      if (!toolTabs) {
+        return;
+      }
+      toolTabs.replaceChildren(...state.openKinds.map((kind) => {
+        const definition = ARTIFACT_TOOL_DEFINITIONS[kind];
+        const shell = document.createElement("div");
+        shell.className = "solo-artifact-tool-tab-shell";
+        const selected = kind === state.activeKind;
+        shell.classList.toggle("active", selected);
+        const button = document.createElement("button");
+        button.type = "button";
+        button.className = "solo-artifact-tool-tab";
+        button.dataset.soloArtifactToolKind = kind;
+        button.setAttribute("role", "tab");
+        button.setAttribute("aria-selected", String(selected));
+        button.tabIndex = selected ? 0 : -1;
+        const label = document.createElement("span");
+        label.className = "solo-artifact-tool-tab-label";
+        label.textContent = definition.label;
+        button.append(createToolIcon(kind), label);
+        button.addEventListener("click", () => onActivate(kind));
+        const close2 = document.createElement("button");
+        close2.type = "button";
+        close2.className = "solo-artifact-tool-close";
+        close2.setAttribute("aria-label", `\u5173\u95ED ${definition.label}`);
+        close2.title = `\u5173\u95ED ${definition.label}`;
+        close2.textContent = "\xD7";
+        close2.addEventListener("click", () => onClose(kind));
+        shell.append(button, close2);
+        return shell;
+      }));
+      for (const panel of document.querySelectorAll("[data-solo-artifact-panel]")) {
+        const visible = panel.dataset.soloArtifactPanel === state.activeKind;
+        panel.hidden = !visible;
+        panel.setAttribute("aria-hidden", String(!visible));
+        panel.classList.toggle("active", visible);
+      }
+      document.body.dataset.soloArtifactActivePanel = state.activeKind;
+      const editorCompanionActions = document.getElementById("soloArtifactEditorCompanionActions");
+      editorCompanionActions?.classList.toggle("hidden", state.activeKind !== "files");
+      const bottomPanelButton = document.getElementById("soloArtifactToggleBottomPanel");
+      bottomPanelButton?.setAttribute("aria-pressed", String(state.bottomPanelVisible));
+      bottomPanelButton?.setAttribute("title", state.bottomPanelVisible ? "\u6536\u8D77\u5E95\u90E8\u9762\u677F" : "\u5C55\u5F00\u5E95\u90E8\u9762\u677F");
+      bottomPanelButton?.setAttribute("aria-label", state.bottomPanelVisible ? "\u6536\u8D77\u5E95\u90E8\u9762\u677F" : "\u5C55\u5F00\u5E95\u90E8\u9762\u677F");
+      const rightSideBarButton = document.getElementById("soloArtifactToggleRightSideBar");
+      rightSideBarButton?.setAttribute("aria-pressed", String(state.rightSideBarVisible));
+      rightSideBarButton?.setAttribute("title", state.rightSideBarVisible ? "\u6536\u8D77\u53F3\u4FA7\u8FB9\u680F" : "\u5C55\u5F00\u53F3\u4FA7\u8FB9\u680F");
+      rightSideBarButton?.setAttribute("aria-label", state.rightSideBarVisible ? "\u6536\u8D77\u53F3\u4FA7\u8FB9\u680F" : "\u5C55\u5F00\u53F3\u4FA7\u8FB9\u680F");
+    }
+    function renderOutputs(items2) {
       const hostElement = document.getElementById("soloArtifactOutputItems");
       const countElement = document.getElementById("soloArtifactOutputCount");
       if (!hostElement || !countElement) {
         return;
       }
-      const items2 = Array.from(artifactOutputs.values()).slice(-12).reverse();
       countElement.textContent = String(items2.length);
       if (!items2.length) {
-        hostElement.innerHTML = '<p class="solo-artifact-output-empty">\u9884\u89C8\u3001\u62A5\u544A\u548C\u751F\u6210\u6587\u4EF6\u4F1A\u663E\u793A\u5728\u8FD9\u91CC\u3002</p>';
+        hostElement.innerHTML = '<p class="solo-artifact-output-empty">\u6682\u65F6\u8FD8\u6CA1\u6709\u5185\u5BB9\uFF01</p>';
         return;
       }
       hostElement.replaceChildren(...items2.map((item) => {
@@ -7345,17 +7282,121 @@ ${content}</tr>
         button.type = "button";
         button.textContent = item.label;
         button.title = item.path || item.label;
-        if (item.path) {
-          button.addEventListener("click", () => {
-            ensureGroup("files");
-            activeToolKind = "files";
-            renderToolState();
-            sendTool("files", "activate");
-            host2.send("openFile", { path: item.path });
-          });
+        if (item.onOpen) {
+          button.addEventListener("click", item.onOpen);
         }
         return button;
       }));
+    }
+    return { render: render2, renderOutputs };
+  }
+
+  // frontendview/solo_view/artifact_region/artifactProjection.js
+  function createArtifactProjection({ host: host2, layout: layout2, model }) {
+    let frame = 0;
+    let lastProjection = "";
+    function buildProjection() {
+      const main = document.getElementById("soloArtifactMain");
+      const state = model.snapshot();
+      const artifactVisible = layout2.state.surfaceMode === "solo" && layout2.state.artifactVisible;
+      const mainRect = main?.getBoundingClientRect();
+      const mainBounds = artifactVisible && mainRect && mainRect.width > 0 && mainRect.height > 0 ? {
+        height: Math.max(0, Math.round(mainRect.height)),
+        left: Math.round(mainRect.left),
+        top: Math.round(mainRect.top),
+        width: Math.max(0, Math.round(mainRect.width))
+      } : void 0;
+      return {
+        activeKind: state.activeKind,
+        artifactVisible,
+        bottomPanelVisible: state.bottomPanelVisible,
+        intent: state.pendingIntent,
+        mainBounds,
+        nativeToolVisible: artifactVisible && state.nativeToolVisible,
+        openKinds: state.openKinds,
+        revision: state.revision,
+        rightSideBarVisible: state.rightSideBarVisible,
+        sourceId: state.sourceId
+      };
+    }
+    function flush(force = false) {
+      if (frame) {
+        cancelAnimationFrame(frame);
+        frame = 0;
+      }
+      const projection = buildProjection();
+      const serialized = JSON.stringify(projection);
+      if (force || serialized !== lastProjection) {
+        lastProjection = serialized;
+        host2.send("soloArtifactState", projection);
+        model.acknowledgeIntent(projection.intent?.id);
+      }
+    }
+    function schedule(force = false) {
+      if (frame) {
+        cancelAnimationFrame(frame);
+      }
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        flush(force);
+      });
+    }
+    return { flush, schedule };
+  }
+
+  // frontendview/solo_view/artifact_region/index.js
+  function createArtifactRegion({ bus: bus2, host: host2, layout: layout2 }) {
+    const artifactOutputs = /* @__PURE__ */ new Map();
+    const model = createArtifactPanelModel();
+    const projection = createArtifactProjection({ host: host2, layout: layout2, model });
+    let view;
+    function commit(action) {
+      if (!action()) {
+        return;
+      }
+      view.render();
+      layout2.apply();
+    }
+    function activateTool(kind) {
+      commit(() => model.activate(kind));
+    }
+    function createTool(kind) {
+      commit(() => model.open(kind));
+    }
+    function closeTool(kind) {
+      commit(() => model.close(kind));
+    }
+    view = createArtifactPanelView({ model, onActivate: activateTool, onClose: closeTool });
+    function isArtifactNativeToolVisible() {
+      const state = model.snapshot();
+      return layout2.state.surfaceMode === "solo" && layout2.state.artifactVisible && state.openKinds.includes(state.activeKind) && ARTIFACT_NATIVE_TOOL_KINDS.has(state.activeKind);
+    }
+    function requestToolMenu() {
+      const button = document.getElementById("soloArtifactAddTool");
+      if (!button) {
+        return;
+      }
+      const rect = button.getBoundingClientRect();
+      host2.send("soloArtifactToolMenu", {
+        openKinds: model.snapshot().openKinds,
+        x: Math.round(rect.right),
+        y: Math.round(rect.bottom + 4)
+      });
+    }
+    function toggleNativeCompanion(companion) {
+      if (model.snapshot().activeKind === "files") {
+        commit(() => model.toggleCompanion(companion));
+      }
+    }
+    function renderArtifactOutputs() {
+      const items2 = Array.from(artifactOutputs.values()).slice(-12).reverse().map((item) => ({
+        ...item,
+        onOpen: item.path ? () => {
+          createTool("files");
+          host2.send("openFile", { path: item.path });
+        } : void 0
+      }));
+      view.renderOutputs(items2);
     }
     function rememberArtifactOutput(key, label, path) {
       artifactOutputs.set(key, { label, path });
@@ -7375,7 +7416,7 @@ ${content}</tr>
     function initialize() {
       layout2.configure({
         isArtifactNativeToolVisible,
-        onApplied: (force) => flushLayout(force)
+        onApplied: (force) => projection.flush(force)
       });
       document.getElementById("soloArtifactCollapse")?.addEventListener("click", () => void layout2.toggle("artifact"));
       document.getElementById("soloArtifactRestore")?.addEventListener("click", () => void layout2.toggle("artifact", true));
@@ -7385,24 +7426,26 @@ ${content}</tr>
       });
       document.getElementById("soloArtifactToggleBottomPanel")?.addEventListener("click", () => toggleNativeCompanion("bottomPanel"));
       document.getElementById("soloArtifactToggleRightSideBar")?.addEventListener("click", () => toggleNativeCompanion("rightSideBar"));
-      document.getElementById("soloArtifactNewToolItem")?.addEventListener("click", createToolItem);
       for (const button of document.querySelectorAll("[data-solo-artifact-create-tool]")) {
         button.addEventListener("click", () => createTool(button.dataset.soloArtifactCreateTool));
       }
       bus2.on("toggleArtifact", () => void layout2.toggle("artifact"));
       bus2.on("soloArtifactToolMenuSelection", (message) => {
         const data = message?.data ?? message;
-        if (TOOL_DEFINITIONS[data?.kind]) {
+        if (isArtifactToolKind(data?.kind)) {
           createTool(data.kind);
         }
       });
       bus2.on("toggleSoloArtifactCompanion", (message) => {
         const data = message?.data ?? message;
-        if (activeToolKind === "files" && (data?.companion === "bottomPanel" || data?.companion === "rightSideBar")) {
+        if (data?.companion === "bottomPanel" || data?.companion === "rightSideBar") {
           toggleNativeCompanion(data.companion);
         }
       });
-      bus2.on("soloArtifactEditorState", (message) => applyEditorState(message?.data ?? message));
+      bus2.on("soloArtifactEditorState", (message) => {
+        model.applyEditorState(message?.data ?? message);
+        view.render();
+      });
       bus2.on("fileChanges", handleFileChanges);
       for (const eventName of ["simReport", "coverageReport", "lintReport", "taskSummary", "specReview"]) {
         bus2.on(eventName, (message) => {
@@ -7413,7 +7456,7 @@ ${content}</tr>
         });
       }
       if (typeof ResizeObserver === "function") {
-        const observer = new ResizeObserver(() => scheduleLayout());
+        const observer = new ResizeObserver(() => projection.schedule());
         for (const id of ["soloArtifactRegion", "soloArtifactChrome", "soloArtifactMain"]) {
           const element = document.getElementById(id);
           if (element) {
@@ -7421,18 +7464,17 @@ ${content}</tr>
           }
         }
       }
-      renderToolState();
+      view.render();
+      renderArtifactOutputs();
+      projection.flush(true);
     }
-    function snapshot() {
-      return {
-        activeToolKind,
-        bottomPanelVisible: nativeBottomPanelVisible,
-        editorState,
-        nativeToolVisible: isArtifactNativeToolVisible(),
-        rightSideBarVisible: nativeRightSideBarVisible
-      };
-    }
-    return { flushLayout, initialize, isArtifactNativeToolVisible, scheduleLayout, snapshot };
+    return {
+      flushLayout: projection.flush,
+      initialize,
+      isArtifactNativeToolVisible,
+      scheduleLayout: projection.schedule,
+      snapshot: model.snapshot
+    };
   }
 
   // frontendview/ide_extension_view/history/index.js

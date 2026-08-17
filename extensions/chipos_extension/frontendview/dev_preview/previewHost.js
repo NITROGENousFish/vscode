@@ -39,6 +39,7 @@
 	let initialRunStarted = false;
 	let pendingConfirmation;
 	let previewState;
+	let artifactPanelKind = 'default';
 	let currentTheme = initialTheme;
 	let currentSurface = initialSurface;
 	const bootstrappedSessions = new Set();
@@ -407,6 +408,9 @@
 	}
 
 	function showNativeEditor(filePath, diff) {
+		if (artifactPanelKind !== 'files' && artifactPanelKind !== 'browser') {
+			return;
+		}
 		const editor = document.getElementById('previewNativeEditor');
 		if (!editor) {
 			return;
@@ -638,20 +642,20 @@
 			case 'soloArtifactToolMenu':
 				dispatch('soloArtifactToolMenuSelection', { kind: message.openKinds?.includes('files') ? 'terminal' : 'files' });
 				break;
-			case 'soloArtifactTool':
-				if (message.action === 'close') {
+			case 'soloArtifactState':
+				artifactPanelKind = message.activeKind || 'default';
+				if (!message.nativeToolVisible || message.activeKind === 'default' || message.activeKind === 'changes' || message.activeKind === 'terminal') {
 					hideNativeEditor();
-				} else if (message.kind === 'files' || message.kind === 'browser') {
-					showNativeEditor(message.kind === 'browser' ? 'preview://chipos-artifact' : fixturePaths.rtl, false);
-					dispatch('soloArtifactEditorState', { activeKind: message.kind, hasBrowserEditors: message.kind === 'browser', hasEditorEditors: message.kind === 'files' });
+				} else if (message.activeKind === 'files' || message.activeKind === 'browser') {
+					showNativeEditor(message.activeKind === 'browser' ? 'preview://chipos-artifact' : fixturePaths.rtl, false);
+					dispatch('soloArtifactEditorState', { activeKind: message.activeKind, hasBrowserEditors: message.activeKind === 'browser', hasEditorEditors: message.activeKind === 'files' });
 				}
-				break;
-			case 'soloArtifactLayout':
-				if (message.visible === false) hideNativeEditor();
 				break;
 			case 'openFile':
 			case 'openGitDiff':
-				showNativeEditor(message.path || fixturePaths.rtl, message.type === 'openGitDiff');
+				if (artifactPanelKind === 'files') {
+					showNativeEditor(message.path || fixturePaths.rtl, message.type === 'openGitDiff');
+				}
 				dispatch('soloArtifactEditorState', { activeKind: 'files', hasBrowserEditors: false, hasEditorEditors: true });
 				break;
 			case 'clearFileChanges':

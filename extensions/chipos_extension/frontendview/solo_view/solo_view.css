@@ -412,7 +412,6 @@ body.chipos-solo.solo-artifact-collapsed:not(.solo-artifact-auto-collapsed) .sol
 }
 
 .solo-artifact-tool-heading { flex: 0 0 auto; }
-body.solo-artifact-has-tool .solo-artifact-tool-heading { display: none; }
 
 .solo-artifact-tool-choice {
   min-height: 28px;
@@ -456,8 +455,6 @@ body.solo-artifact-has-tool .solo-artifact-tool-heading { display: none; }
   max-width: 180px;
 	height: 28px;
   border-radius: var(--vscode-cornerRadius-small, 4px);
-	animation: solo-artifact-tab-in 160ms cubic-bezier(0.2, 0, 0, 1) both;
-	transition: background-color 160ms ease-out;
 }
 
 .solo-artifact-tool-tab-shell:hover,
@@ -512,10 +509,9 @@ body.solo-artifact-has-tool .solo-artifact-tool-heading { display: none; }
   border-radius: var(--vscode-cornerRadius-small, 4px);
   color: var(--vscode-descriptionForeground);
   background: transparent;
-  font-size: 16px;
+	font-size: 16px;
 	opacity: 0;
   cursor: pointer;
-	transition: opacity 120ms ease-out, background-color 120ms ease-out;
 }
 
 .solo-artifact-tool-tab-shell:hover .solo-artifact-tool-close,
@@ -534,7 +530,7 @@ body.solo-artifact-has-tool .solo-artifact-tool-heading { display: none; }
 }
 
 .solo-artifact-active-tool-bar {
-  display: none;
+	display: flex;
   align-items: center;
 	justify-content: flex-end;
 	flex: 0 0 auto;
@@ -543,57 +539,39 @@ body.solo-artifact-has-tool .solo-artifact-tool-heading { display: none; }
   padding: 0;
 }
 
-body.solo-artifact-has-active-tool-bar .solo-artifact-active-tool-bar {
-  display: flex;
-}
-
-.solo-artifact-new-tool-item {
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	flex: 0 0 auto;
-	width: 28px;
-	height: 28px;
-	padding: 0;
-	border: 0;
-	border-radius: var(--vscode-cornerRadius-small, 4px);
-	color: var(--vscode-icon-foreground, var(--vscode-foreground));
-	background: transparent;
-	font: inherit;
-	cursor: pointer;
-}
-
-.solo-artifact-new-tool-item {
-	margin: 0 4px;
-}
-
-.solo-artifact-new-tool-item:hover {
-	background: var(--vscode-toolbar-hoverBackground);
-}
-
-.solo-artifact-new-tool-item.hidden { display: none; }
-
-.solo-artifact-new-tool-item:focus-visible {
-	outline: var(--vscode-strokeThickness, 1px) solid var(--vscode-focusBorder);
-	outline-offset: calc(-1 * var(--vscode-strokeThickness, 1px));
-}
-
 .solo-artifact-active-tool-bar .solo-artifact-editor-companion-actions {
 	margin-right: 2px;
 }
 
 .solo-artifact-bar-actions { margin-left: auto; }
 
-@keyframes solo-artifact-tab-in {
-	from { opacity: 0; transform: translateY(-3px); }
-	to { opacity: 1; transform: translateY(0); }
-}
-
 .solo-artifact-main {
   position: relative;
-  overflow: auto;
+	overflow: hidden;
   background: var(--vscode-editor-background);
 }
+
+.solo-artifact-panel {
+	position: absolute;
+	inset: 0;
+	min-width: 0;
+	min-height: 0;
+	overflow: auto;
+	background: var(--vscode-editor-background);
+	opacity: 0;
+	pointer-events: none;
+	transform: translateY(2px);
+}
+
+.solo-artifact-panel[hidden] { display: none; }
+
+.solo-artifact-panel.active {
+	opacity: 1;
+	pointer-events: auto;
+	transform: translateY(0);
+}
+
+.solo-artifact-native-panel { overflow: hidden; }
 
 .solo-artifact-tool-chooser,
 .solo-artifact-outputs {
@@ -607,8 +585,6 @@ body.solo-artifact-has-active-tool-bar .solo-artifact-active-tool-bar {
   min-height: 180px;
   justify-content: center;
 }
-
-body.solo-artifact-has-tool .solo-artifact-tool-chooser { display: none; }
 
 .solo-artifact-tool-choices {
   display: grid;
@@ -659,6 +635,4 @@ body.solo-artifact-has-tool .solo-artifact-tool-chooser { display: none; }
 @media (prefers-reduced-motion: reduce) {
   body.chipos-solo * { scroll-behavior: auto !important; }
   body.chipos-solo.solo-layout-settling .solo-surface { transition: none; }
-	.solo-artifact-tool-tab-shell { animation: none; transition: none; }
-	.solo-artifact-tool-close { transition: none; }
 }
