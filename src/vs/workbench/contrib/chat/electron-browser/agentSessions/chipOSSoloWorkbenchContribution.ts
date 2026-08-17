@@ -138,6 +138,7 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 	private transitionSerial = 0;
 	private soloArtifactToolRequestSerial = 0;
 	private soloArtifactLayoutTopology = '';
+	private soloArtifactLayoutGeometry = '';
 
 	constructor(
 		@IInstantiationService instantiationService: IInstantiationService,
@@ -257,7 +258,7 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 		this.soloArtifactBrowserActive.set(browserVisible);
 		const bottomPanelVisible = terminalVisible || (editorCompanionsVisible && this.soloArtifactBottomPanelVisible);
 		const sideBarVisible = editorCompanionsVisible && this.soloArtifactRightSideBarVisible;
-		const topology = [visible, this.activeSoloArtifactNativeToolKind ?? 'default', editorVisible, bottomPanelVisible, sideBarVisible].join(':');
+		const topology = [visible, editorVisible, terminalVisible, bottomPanelVisible, sideBarVisible].join(':');
 		const topologyChanged = forceTopology || topology !== this.soloArtifactLayoutTopology;
 		this.soloArtifactLayoutTopology = topology;
 		const statusBarHeight = editorCompanionsVisible
@@ -271,6 +272,7 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 		root.classList.toggle('chipos-solo-artifact-side-bar-visible', sideBarVisible);
 		root.classList.toggle('chipos-solo-artifact-terminal-visible', terminalVisible);
 		if (!visible || !bounds) {
+			this.soloArtifactLayoutGeometry = '';
 			if (topologyChanged && this.inlineSoloMode.get()) {
 				this.layoutService.setPartHidden(true, Parts.PANEL_PART);
 				this.layoutService.setPartHidden(true, Parts.SIDEBAR_PART);
@@ -301,6 +303,9 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 		root.style.setProperty('--chipos-solo-artifact-bottom-panel-height', `${panelHeight}px`);
 
 		const editorHeight = Math.max(0, availableHeight - panelHeight);
+		const geometry = [bounds.left, bounds.top, bounds.width, bounds.height, mainWidth, editorHeight, sideBarWidth, panelHeight].join(':');
+		const geometryChanged = geometry !== this.soloArtifactLayoutGeometry;
+		this.soloArtifactLayoutGeometry = geometry;
 		if (topologyChanged) {
 			this.layoutService.setPartHidden(!editorVisible, Parts.EDITOR_PART);
 			this.layoutService.setPartHidden(!sideBarVisible, Parts.SIDEBAR_PART);
@@ -313,17 +318,17 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 			}
 			this.layoutService.layout();
 		}
-		if (editorVisible) {
+		if (editorVisible && (topologyChanged || geometryChanged)) {
 			// The Workbench grid still regards EditorPart as its center view, while
 			// CSS projects its container into Artifact Main. Relayout the native
 			// editor grid against that exact projected box so every group, title and
 			// custom editor receives the same content dimensions as its container.
 			(this.editorGroupsService.mainPart as IEditorPart & IChipOSSoloArtifactEditorPartLayout).layout(mainWidth, editorHeight, bounds.top, bounds.left);
 		}
-		if (bottomPanelVisible) {
+		if (bottomPanelVisible && (topologyChanged || geometryChanged)) {
 			this.layoutSoloPaneComposite(ViewContainerLocation.Panel, Parts.PANEL_PART);
 		}
-		if (sideBarVisible) {
+		if (sideBarVisible && (topologyChanged || geometryChanged)) {
 			this.layoutSoloPaneComposite(ViewContainerLocation.Sidebar, Parts.SIDEBAR_PART);
 		}
 	}
@@ -433,16 +438,6 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 		this.soloArtifactWidth = saved.width;
 	}
 
-	private async restoreSoloArtifactTool(): Promise<void> {
-		const kind = this.activeSoloArtifactNativeToolKind;
-		if (this.soloArtifactToolVisible && kind && kind !== 'terminal') {
-			await this.soloArtifactEditorGroups.activate(kind);
-			this.applySoloArtifactLayout();
-			return;
-		}
-		this.applySoloArtifactLayout();
-	}
-
 	private showSoloArtifactToolMenu(options?: IChipOSSoloArtifactToolMenuArgs): void {
 		const root = mainWindow.document.documentElement;
 		if (!this.isSoloLayoutActive(root)) {
@@ -502,6 +497,7 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 		this.soloArtifactMainBounds = undefined;
 		this.activeSoloArtifactNativeToolKind = undefined;
 		this.soloArtifactLayoutTopology = '';
+		this.soloArtifactLayoutGeometry = '';
 		root.classList.remove('chipos-solo-artifact-tool-visible', 'chipos-solo-artifact-editor-visible', 'chipos-solo-artifact-browser-visible', 'chipos-solo-artifact-bottom-panel-visible', 'chipos-solo-artifact-side-bar-visible', 'chipos-solo-artifact-terminal-visible');
 		root.style.removeProperty('--chipos-solo-artifact-main-left');
 		root.style.removeProperty('--chipos-solo-artifact-main-top');
@@ -525,9 +521,6 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 	}
 
 	private async activateSoloArtifactToolEditor(kind: ChipOSSoloArtifactEditorKind, requestSerial = this.soloArtifactToolRequestSerial): Promise<void> {
-		this.activeSoloArtifactNativeToolKind = kind;
-		this.soloArtifactToolVisible = true;
-		this.applySoloArtifactLayout();
 		await this.soloArtifactEditorGroups.activate(kind);
 		if (requestSerial === this.soloArtifactToolRequestSerial && this.activeSoloArtifactNativeToolKind === kind) {
 			this.layoutService.focusPart(Parts.EDITOR_PART, mainWindow);
@@ -702,14 +695,8 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 	}
 
 	private async closeSoloQuickInputLayers(): Promise<void> {
-		// Browser URL input can reveal another picker immediately after the first
-		// one is cancelled. Drain the small Quick Input stack across animation
-		// frames so both current and legacy no-URL Browser tabs settle cleanly.
-		for (let attempt = 0; attempt < 3; attempt++) {
-			if (this.quickInputService.currentQuickInput) {
-				await this.quickInputService.cancel(QuickInputHideReason.Gesture);
-			}
-			await new Promise<void>(resolve => mainWindow.requestAnimationFrame(() => resolve()));
+		if (this.quickInputService.currentQuickInput) {
+			await this.quickInputService.cancel(QuickInputHideReason.Gesture);
 		}
 	}
 
@@ -821,8 +808,9 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 					this.soloHostTransition.playNativeParts(startTime),
 				]);
 
-				// The fixed Webview now covers the window. Commit native Workbench
-				// state atomically underneath it; no intermediate grid can be painted.
+				// The fixed Webview now covers the window. Build the classified native
+				// editor groups underneath the completed outgoing frame, and let their
+				// content paint before the SOLO layout makes them visible.
 				this.applySoloArtifactLayoutSnapshot(options?.soloLayout);
 				await this.applySoloIdeConfiguration();
 				if (this.layoutService.isAuxiliaryBarMaximized()) {
@@ -834,9 +822,6 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 				if (this.activityBarWasVisible) {
 					this.layoutService.setPartHidden(true, Parts.ACTIVITYBAR_PART);
 				}
-				this.inlineSoloMode.set(true);
-				root.classList.add('chipos-solo-mode');
-				this.layoutService.layout();
 				const groupedKinds = await this.soloArtifactEditorGroups.enter();
 				const savedEditorKind = this.activeSoloArtifactNativeToolKind === 'files' || this.activeSoloArtifactNativeToolKind === 'browser'
 					? this.activeSoloArtifactNativeToolKind
@@ -850,8 +835,19 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 					this.activeSoloArtifactNativeToolKind = preferredEditorKind;
 					this.soloArtifactToolVisible = true;
 				}
-				this.syncSoloArtifactEditorState();
-				await this.restoreSoloArtifactTool();
+				const editorKindToPrepare = preferredEditorKind ?? (this.soloArtifactToolVisible ? savedEditorKind : undefined);
+				if (editorKindToPrepare) {
+					await this.soloArtifactEditorGroups.activate(editorKindToPrepare);
+				}
+				await this.waitForPaint();
+				await this.waitForPaint();
+
+				// Only expose the target geometry after the classified Editor/Browser
+				// content has completed its prepaint. The commit now moves stable pixels.
+				this.inlineSoloMode.set(true);
+				root.classList.add('chipos-solo-mode');
+				this.layoutService.layout();
+				this.applySoloArtifactLayout();
 				this.syncSoloArtifactEditorState();
 			} else {
 				if (hostHandle) {
@@ -863,11 +859,10 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 				}
 				await this.restoreSoloIdeConfiguration();
 				await this.ensureIdeSideBarOrder();
-				await this.soloArtifactEditorGroups.leave();
 
-				// Keep the outgoing SOLO presentation fixed through asynchronous
-				// configuration work. Commit the IDE grid and arm its paused first
-				// keyframe in one task so no target-layout frame can flash first.
+				// Commit the IDE geometry and arm its displaced first frame in one
+				// task. The classified groups can then merge and prepaint while the
+				// native EditorPart is still outside the visible viewport.
 				this.resetSoloArtifactLayout(root);
 				this.layoutService.setPartHidden(!this.editorWasVisible, Parts.EDITOR_PART);
 				this.layoutService.setPartHidden(!this.sideBarWasVisible, Parts.SIDEBAR_PART);
@@ -891,6 +886,7 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 				root.classList.remove('chipos-solo-mode');
 				this.layoutService.layout();
 				this.soloHostTransition.prepareNativeParts(this.getNativeTransitionParts(), false);
+				await this.soloArtifactEditorGroups.leave();
 				await this.waitForStableIdeLayout();
 
 				ideTargetBounds = hostHandle ? this.soloHostTransition.getAnchorBounds(hostHandle) : viewportBounds;

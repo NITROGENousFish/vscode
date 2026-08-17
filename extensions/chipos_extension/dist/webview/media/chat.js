@@ -7174,14 +7174,15 @@ ${content}</tr>
       if (!data || typeof data !== "object") {
         return false;
       }
-      editorState = {
+      const nextEditorState = {
         hasBrowserEditors: data.hasBrowserEditors === true,
         hasEditorEditors: data.hasEditorEditors === true
       };
-      if ((data.activeKind === "files" || data.activeKind === "browser") && openKinds.includes(data.activeKind)) {
-        activeKind = data.activeKind;
-      }
-      return true;
+      const nextActiveKind = (data.activeKind === "files" || data.activeKind === "browser") && openKinds.includes(data.activeKind) ? data.activeKind : activeKind;
+      const changed = nextActiveKind !== activeKind || nextEditorState.hasBrowserEditors !== editorState.hasBrowserEditors || nextEditorState.hasEditorEditors !== editorState.hasEditorEditors;
+      editorState = nextEditorState;
+      activeKind = nextActiveKind;
+      return changed;
     }
     function snapshot() {
       return {
@@ -7206,6 +7207,7 @@ ${content}</tr>
 
   // frontendview/solo_view/artifact_region/artifactPanelView.js
   function createArtifactPanelView({ model, onActivate, onClose }) {
+    const toolTabsByKind = /* @__PURE__ */ new Map();
     function createToolIcon(kind) {
       const icon = document.createElement("span");
       icon.className = "solo-artifact-tool-icon";
@@ -7213,40 +7215,63 @@ ${content}</tr>
       icon.innerHTML = `<svg viewBox="0 0 16 16" fill="currentColor"><path d="${ARTIFACT_TOOL_DEFINITIONS[kind]?.iconPath || ""}"/></svg>`;
       return icon;
     }
+    function createToolTab(kind) {
+      const definition = ARTIFACT_TOOL_DEFINITIONS[kind];
+      const shell = document.createElement("div");
+      shell.className = "solo-artifact-tool-tab-shell";
+      shell.dataset.soloArtifactToolKind = kind;
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "solo-artifact-tool-tab";
+      button.dataset.soloArtifactToolKind = kind;
+      button.setAttribute("role", "tab");
+      const label = document.createElement("span");
+      label.className = "solo-artifact-tool-tab-label";
+      label.textContent = definition.label;
+      button.append(createToolIcon(kind), label);
+      button.addEventListener("click", () => onActivate(kind));
+      const close2 = document.createElement("button");
+      close2.type = "button";
+      close2.className = "solo-artifact-tool-close";
+      close2.setAttribute("aria-label", `\u5173\u95ED ${definition.label}`);
+      close2.title = `\u5173\u95ED ${definition.label}`;
+      close2.textContent = "\xD7";
+      close2.addEventListener("click", () => onClose(kind));
+      shell.append(button, close2);
+      return shell;
+    }
+    function renderToolTabs(toolTabs, state) {
+      const openKinds = new Set(state.openKinds);
+      for (const [kind, shell] of toolTabsByKind) {
+        if (!openKinds.has(kind)) {
+          shell.remove();
+          toolTabsByKind.delete(kind);
+        }
+      }
+      state.openKinds.forEach((kind, index) => {
+        let shell = toolTabsByKind.get(kind);
+        if (!shell) {
+          shell = createToolTab(kind);
+          toolTabsByKind.set(kind, shell);
+        }
+        const elementAtIndex = toolTabs.children[index];
+        if (elementAtIndex !== shell) {
+          toolTabs.insertBefore(shell, elementAtIndex ?? null);
+        }
+        const selected = kind === state.activeKind;
+        shell.classList.toggle("active", selected);
+        const button = shell.children[0];
+        button.setAttribute("aria-selected", String(selected));
+        button.tabIndex = selected ? 0 : -1;
+      });
+    }
     function render2() {
       const state = model.snapshot();
       const toolTabs = document.getElementById("soloArtifactToolTabs");
       if (!toolTabs) {
         return;
       }
-      toolTabs.replaceChildren(...state.openKinds.map((kind) => {
-        const definition = ARTIFACT_TOOL_DEFINITIONS[kind];
-        const shell = document.createElement("div");
-        shell.className = "solo-artifact-tool-tab-shell";
-        const selected = kind === state.activeKind;
-        shell.classList.toggle("active", selected);
-        const button = document.createElement("button");
-        button.type = "button";
-        button.className = "solo-artifact-tool-tab";
-        button.dataset.soloArtifactToolKind = kind;
-        button.setAttribute("role", "tab");
-        button.setAttribute("aria-selected", String(selected));
-        button.tabIndex = selected ? 0 : -1;
-        const label = document.createElement("span");
-        label.className = "solo-artifact-tool-tab-label";
-        label.textContent = definition.label;
-        button.append(createToolIcon(kind), label);
-        button.addEventListener("click", () => onActivate(kind));
-        const close2 = document.createElement("button");
-        close2.type = "button";
-        close2.className = "solo-artifact-tool-close";
-        close2.setAttribute("aria-label", `\u5173\u95ED ${definition.label}`);
-        close2.title = `\u5173\u95ED ${definition.label}`;
-        close2.textContent = "\xD7";
-        close2.addEventListener("click", () => onClose(kind));
-        shell.append(button, close2);
-        return shell;
-      }));
+      renderToolTabs(toolTabs, state);
       for (const panel of document.querySelectorAll("[data-solo-artifact-panel]")) {
         const visible = panel.dataset.soloArtifactPanel === state.activeKind;
         panel.hidden = !visible;
@@ -7443,8 +7468,9 @@ ${content}</tr>
         }
       });
       bus2.on("soloArtifactEditorState", (message) => {
-        model.applyEditorState(message?.data ?? message);
-        view.render();
+        if (model.applyEditorState(message?.data ?? message)) {
+          view.render();
+        }
       });
       bus2.on("fileChanges", handleFileChanges);
       for (const eventName of ["simReport", "coverageReport", "lintReport", "taskSummary", "specReview"]) {

@@ -92,7 +92,7 @@ suite('ChipOSSoloArtifactEditorGroupController', () => {
 		}
 	});
 
-	test('partitions and routes native tabs in Solo, then restores the complete IDE layout', async () => {
+	test('partitions and routes native tabs in Solo, then merges them into the IDE main group', async () => {
 		instantiationService.invokeFunction(accessor => Registry.as<IEditorFactoryRegistry>(EditorExtensions.EditorFactory).start(accessor));
 		const editorParts = await createEditorParts(instantiationService, disposables);
 		instantiationService.stub(IEditorGroupsService, editorParts);
@@ -107,8 +107,6 @@ suite('ChipOSSoloArtifactEditorGroupController', () => {
 		await rootGroup.openEditor(browser, { pinned: true });
 		const sideGroup = editorParts.mainPart.addGroup(rootGroup, GroupDirection.RIGHT);
 		await sideGroup.openEditor(sideFile, { pinned: true });
-		const originalLayout = editorParts.mainPart.getLayout();
-
 		const kinds = await controller.enter();
 		const browserGroup = controller.getGroup('browser');
 		const filesGroup = controller.getGroup('files');
@@ -136,28 +134,27 @@ suite('ChipOSSoloArtifactEditorGroupController', () => {
 		assert.strictEqual(soloFile.gotDisposed, false, 'routing must open the target before closing the source');
 
 		await controller.leave();
+		const mergedGroup = editorParts.mainPart.activeGroup;
 		assert.deepStrictEqual({
-			activeEditor: rootGroup.activeEditor === browser ? 'browser' : 'other',
-			activeGroupId: editorParts.mainPart.activeGroup.id,
-			editors: rootGroup.editors.map(editor => editor === file ? 'file' : editor === browser ? 'browser' : 'unknown'),
-			fileIndex: rootGroup.getIndexOfEditor(file),
-			filePinned: rootGroup.isPinned(file),
+			activeEditor: mergedGroup.activeEditor === browser ? 'browser' : 'other',
+			editors: mergedGroup.editors.map(editor => editor === file ? 'file' : editor === browser ? 'browser' : editor === sideFile ? 'sideFile' : editor === soloFile ? 'soloFile' : 'unknown'),
+			fileIndex: mergedGroup.getIndexOfEditor(file),
+			filePinned: mergedGroup.isPinned(file),
 			groupCount: editorParts.mainPart.count,
-			layout: editorParts.mainPart.getLayout(),
-			rootLocked: rootGroup.isLocked,
-			sideEditors: sideGroup.editors.map(editor => editor === sideFile ? 'sideFile' : editor === soloFile ? 'soloFile' : 'unknown'),
-			soloFilePinned: sideGroup.isPinned(soloFile),
+			mergedLocked: mergedGroup.isLocked,
+			originalActiveGroupRetained: mergedGroup.id === sideGroup.id,
+			rootGroupRemoved: editorParts.mainPart.getGroup(rootGroup.id) === undefined,
+			soloFilePinned: mergedGroup.isPinned(soloFile),
 		}, {
 			activeEditor: 'browser',
-			activeGroupId: rootGroup.id,
-			editors: ['file', 'browser'],
+			editors: ['file', 'browser', 'sideFile', 'soloFile'],
 			fileIndex: 0,
 			filePinned: false,
-			groupCount: 2,
-			layout: originalLayout,
-			rootLocked: true,
-			sideEditors: ['sideFile', 'soloFile'],
-			soloFilePinned: false,
+			groupCount: 1,
+			mergedLocked: false,
+			originalActiveGroupRetained: true,
+			rootGroupRemoved: true,
+			soloFilePinned: true,
 		});
 	});
 });

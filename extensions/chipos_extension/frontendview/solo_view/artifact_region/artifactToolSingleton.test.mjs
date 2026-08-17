@@ -51,6 +51,7 @@ class FakeElement {
 		this.rect = { bottom: 20, height: 20, left: 0, right: 100, top: 0, width: 100 };
 		this.style = {};
 		this.textContent = '';
+		this.parentElement = undefined;
 	}
 
 	addEventListener(type, listener) {
@@ -58,7 +59,9 @@ class FakeElement {
 	}
 
 	append(...children) {
-		this.children.push(...children);
+		for (const child of children) {
+			this.insertBefore(child, null);
+		}
 	}
 
 	click() {
@@ -74,7 +77,33 @@ class FakeElement {
 	}
 
 	replaceChildren(...children) {
-		this.children = children;
+		for (const child of this.children) {
+			child.parentElement = undefined;
+		}
+		this.children = [];
+		this.append(...children);
+	}
+
+	insertBefore(child, reference) {
+		child.remove();
+		const index = reference ? this.children.indexOf(reference) : -1;
+		if (index < 0) {
+			this.children.push(child);
+		} else {
+			this.children.splice(index, 0, child);
+		}
+		child.parentElement = this;
+	}
+
+	remove() {
+		if (!this.parentElement) {
+			return;
+		}
+		const index = this.parentElement.children.indexOf(this);
+		if (index >= 0) {
+			this.parentElement.children.splice(index, 1);
+		}
+		this.parentElement = undefined;
 	}
 
 	setAttribute(name, value) {
@@ -185,6 +214,25 @@ test('Browser owns page creation inside the native editor title row', () => {
 	assert.equal(elements.get('soloArtifactToolTabs').children.length, 1);
 	assert.doesNotMatch(artifactHtml, /soloArtifactNewToolItem/);
 	assert.doesNotMatch(artifactRegionSource, /createToolItem|supportsNewItem/);
+});
+
+test('switching Artifact panels preserves the mounted title tabs', () => {
+	const { choices, elements, handlers } = createHarness();
+	choices[0].click();
+	choices[2].click();
+	const tabs = elements.get('soloArtifactToolTabs');
+	const [editorTab, browserTab] = tabs.children;
+
+	editorTab.children[0].click();
+	handlers.get('soloArtifactEditorState')?.({ data: {
+		activeKind: 'files',
+		hasBrowserEditors: true,
+		hasEditorEditors: true,
+	} });
+
+	assert.deepStrictEqual(tabs.children, [editorTab, browserTab]);
+	assert.equal(editorTab.classList.contains('active'), true);
+	assert.equal(browserTab.classList.contains('active'), false);
 });
 
 test('Changes and Default are persistent equal panels under Artifact Main', () => {

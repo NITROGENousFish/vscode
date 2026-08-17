@@ -116,8 +116,9 @@ export function createArtifactRegion({ bus, host, layout }) {
 			}
 		});
 		bus.on('soloArtifactEditorState', message => {
-			model.applyEditorState(message?.data ?? message);
-			view.render();
+			if (model.applyEditorState(message?.data ?? message)) {
+				view.render();
+			}
 		});
 		bus.on('fileChanges', handleFileChanges);
 		for (const eventName of ['simReport', 'coverageReport', 'lintReport', 'taskSummary', 'specReview']) {

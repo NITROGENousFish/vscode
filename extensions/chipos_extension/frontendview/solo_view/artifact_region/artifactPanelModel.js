@@ -73,16 +73,21 @@ export function createArtifactPanelModel() {
 		if (!data || typeof data !== 'object') {
 			return false;
 		}
-		editorState = {
+		const nextEditorState = {
 			hasBrowserEditors: data.hasBrowserEditors === true,
 			hasEditorEditors: data.hasEditorEditors === true,
 		};
+		const nextActiveKind = (data.activeKind === 'files' || data.activeKind === 'browser') && openKinds.includes(data.activeKind)
+			? data.activeKind
+			: activeKind;
+		const changed = nextActiveKind !== activeKind
+			|| nextEditorState.hasBrowserEditors !== editorState.hasBrowserEditors
+			|| nextEditorState.hasEditorEditors !== editorState.hasEditorEditors;
+		editorState = nextEditorState;
 		// A native focus event may select an already-open outer panel, but it must
 		// never resurrect an outer panel that the user has explicitly closed.
-		if ((data.activeKind === 'files' || data.activeKind === 'browser') && openKinds.includes(data.activeKind)) {
-			activeKind = data.activeKind;
-		}
-		return true;
+		activeKind = nextActiveKind;
+		return changed;
 	}
 
 	function snapshot() {

@@ -7,7 +7,7 @@ import { Disposable, IDisposable } from '../../../../../../base/common/lifecycle
 import { generateUuid } from '../../../../../../base/common/uuid.js';
 import { BrowserViewUri } from '../../../../../../platform/browserView/common/browserViewUri.js';
 import { EditorInput } from '../../../../../common/editor/editorInput.js';
-import { EditorGroupLayout, GroupDirection, GroupsArrangement, IEditorGroup, IEditorGroupsService } from '../../../../../services/editor/common/editorGroupsService.js';
+import { GroupDirection, GroupsArrangement, IEditorGroup, IEditorGroupsService } from '../../../../../services/editor/common/editorGroupsService.js';
 import { IEditorService } from '../../../../../services/editor/common/editorService.js';
 import { BrowserEditorInput } from '../../../../browserView/common/browserEditorInput.js';
 
@@ -43,8 +43,9 @@ export function getChipOSSoloArtifactEditorKind(editor: Pick<EditorInput, 'edito
 
 /**
  * Temporarily partitions the main EditorPart into one native group per Artifact
- * editor kind. Existing IDE placements are restored when the projection ends;
- * auxiliary editor parts and their windows are never included.
+ * editor kind. When the projection ends, every projected tab is merged into
+ * the original active IDE group; auxiliary editor parts and their windows are
+ * never included.
  */
 export class ChipOSSoloArtifactEditorGroupController extends Disposable {
 
@@ -52,10 +53,7 @@ export class ChipOSSoloArtifactEditorGroupController extends Disposable {
 	private readonly originalEditorPlacements = new Map<EditorInput, IChipOSSoloArtifactEditorPlacement>();
 	private readonly originalGroupIds = new Set<number>();
 	private readonly originalGroupLockStates = new Map<number, boolean>();
-	private readonly createdGroupIds = new Set<number>();
-	private originalLayout: EditorGroupLayout | undefined;
 	private originalActiveGroupId: number | undefined;
-	private originalGroupWasMaximized = false;
 	private projectionPartOptions: IDisposable | undefined;
 	private operationQueue: Promise<void> = Promise.resolve();
 	private reconciliationDepth = 0;
@@ -110,8 +108,7 @@ export class ChipOSSoloArtifactEditorGroupController extends Disposable {
 			}
 
 			const group = this.ensureGroup(kind);
-			this.editorGroupsService.mainPart.activateGroup(group);
-			this.editorGroupsService.mainPart.arrangeGroups(GroupsArrangement.MAXIMIZE, group);
+			this.showGroup(group);
 			return group.activeEditor ?? undefined;
 		}));
 	}
@@ -123,8 +120,7 @@ export class ChipOSSoloArtifactEditorGroupController extends Disposable {
 			}
 
 			const group = this.ensureGroup('browser');
-			this.editorGroupsService.mainPart.activateGroup(group);
-			this.editorGroupsService.mainPart.arrangeGroups(GroupsArrangement.MAXIMIZE, group);
+			this.showGroup(group);
 			const editorPane = await this.editorService.openEditor({
 				resource: BrowserViewUri.forId(generateUuid()),
 				options: { pinned: true },
@@ -163,8 +159,7 @@ export class ChipOSSoloArtifactEditorGroupController extends Disposable {
 			}
 
 			if (activate) {
-				this.editorGroupsService.mainPart.activateGroup(target);
-				this.editorGroupsService.mainPart.arrangeGroups(GroupsArrangement.MAXIMIZE, target);
+				this.showGroup(target);
 			}
 			return kind;
 		}));
@@ -180,14 +175,11 @@ export class ChipOSSoloArtifactEditorGroupController extends Disposable {
 		}
 
 		const mainPart = this.editorGroupsService.mainPart;
-		this.originalLayout = mainPart.getLayout();
 		this.originalActiveGroupId = mainPart.activeGroup.id;
-		this.originalGroupWasMaximized = mainPart.hasMaximizedGroup();
 		this.projectionPartOptions = mainPart.enforcePartOptions({ closeEmptyGroups: false });
 		this.originalEditorPlacements.clear();
 		this.originalGroupIds.clear();
 		this.originalGroupLockStates.clear();
-		this.createdGroupIds.clear();
 		this.groups.clear();
 
 		for (const group of mainPart.groups) {
@@ -250,7 +242,8 @@ export class ChipOSSoloArtifactEditorGroupController extends Disposable {
 
 		const mainPart = this.editorGroupsService.mainPart;
 		const activeEditor = mainPart.activeGroup.activeEditor;
-		const newEditors = [...new Set(mainPart.groups.flatMap(group => group.editors))].filter(editor => !this.originalEditorPlacements.has(editor));
+		const currentEditors = [...new Set(mainPart.groups.flatMap(group => group.editors))];
+		const newEditors = currentEditors.filter(editor => !this.originalEditorPlacements.has(editor));
 		const newEditorStates = new Map(newEditors.map(editor => {
 			const group = this.findGroup(editor);
 			return [editor, {
@@ -259,9 +252,32 @@ export class ChipOSSoloArtifactEditorGroupController extends Disposable {
 				transient: group?.isTransient(editor) ?? false,
 			}] as const;
 		}));
-		const recentNewPreview = activeEditor && newEditors.includes(activeEditor) && !this.findGroup(activeEditor)?.isPinned(activeEditor)
+		const originalGroupOrder = new Map([...this.originalGroupIds].map((groupId, index) => [groupId, index] as const));
+		const originalEditors = [...this.originalEditorPlacements.entries()]
+			.filter(([editor]) => !editor.isDisposed())
+			.sort(([, first], [, second]) =>
+				(originalGroupOrder.get(first.groupId) ?? Number.MAX_SAFE_INTEGER) - (originalGroupOrder.get(second.groupId) ?? Number.MAX_SAFE_INTEGER)
+				|| first.index - second.index
+			);
+		const orderedEditors = [...originalEditors.map(([editor]) => editor), ...newEditors.filter(editor => !editor.isDisposed())];
+		const desiredState = (editor: EditorInput): IChipOSSoloArtifactEditorOpenState | undefined => {
+			const placement = this.originalEditorPlacements.get(editor);
+			if (placement) {
+				return {
+					pinned: placement.pinned,
+					sticky: placement.sticky,
+					transient: placement.transient,
+				};
+			}
+			return newEditorStates.get(editor);
+		};
+		const preferredPreview = activeEditor && !desiredState(activeEditor)?.pinned
 			? activeEditor
-			: newEditors.find(editor => !this.findGroup(editor)?.isPinned(editor));
+			: orderedEditors.find(editor => !desiredState(editor)?.pinned);
+		const originalActiveGroup = typeof this.originalActiveGroupId === 'number' ? mainPart.getGroup(this.originalActiveGroupId) : undefined;
+		const destination = originalActiveGroup
+			?? [...this.originalGroupIds].map(id => mainPart.getGroup(id)).find(group => !!group)
+			?? mainPart.activeGroup;
 
 		try {
 			const stagingGroup = this.getOrCreateStagingGroup();
@@ -280,66 +296,38 @@ export class ChipOSSoloArtifactEditorGroupController extends Disposable {
 				}
 			}
 
-			const placements = [...this.originalEditorPlacements.entries()]
-				.filter(([editor]) => !editor.isDisposed())
-				.sort(([, first], [, second]) => first.groupId - second.groupId || first.index - second.index);
-			for (const [editor, placement] of placements) {
-				const target = mainPart.getGroup(placement.groupId);
+			// Artifact uses one maximized native group per registered kind, but IDE
+			// owns one main tab strip. Rebuild that strip while every editor is safely
+			// pinned in staging so Browser Webviews cannot be disposed by a preview
+			// replacement. A single preview can then be restored after the merge.
+			destination.lock(true);
+			for (const [index, editor] of orderedEditors.entries()) {
 				const source = this.findGroup(editor);
-				if (!target || !source) {
+				const state = desiredState(editor);
+				if (!source || !state) {
 					continue;
 				}
-				await this.relocateEditor(editor, source, target, {
-					inactive: !placement.active,
-					index: placement.index,
-					pinned: placement.pinned,
-					sticky: placement.sticky,
-					transient: placement.transient,
-				});
-			}
-
-			const originalActiveGroup = typeof this.originalActiveGroupId === 'number' ? mainPart.getGroup(this.originalActiveGroupId) : undefined;
-			const destination = originalActiveGroup
-				?? [...this.originalGroupIds].map(id => mainPart.getGroup(id)).find(group => !!group)
-				?? mainPart.activeGroup;
-			const destinationHasOriginalPreview = destination.editors.some(editor => this.originalEditorPlacements.has(editor) && !destination.isPinned(editor));
-			for (const editor of newEditors) {
-				if (editor.isDisposed()) {
-					continue;
-				}
-				const source = this.findGroup(editor);
-				if (!source) {
-					continue;
-				}
-				const state = newEditorStates.get(editor)!;
-				const keepPreview = !state.pinned && editor === recentNewPreview && !destinationHasOriginalPreview && !destination.previewEditor;
+				const keepPreview = !state.pinned && editor === preferredPreview && !state.sticky;
 				await this.relocateEditor(editor, source, destination, {
 					inactive: editor !== activeEditor,
+					index: keepPreview ? undefined : index,
 					pinned: state.pinned || !keepPreview,
 					sticky: state.sticky,
 					transient: keepPreview && state.transient,
 				});
 			}
 
-			const activeTarget = activeEditor && !activeEditor.isDisposed() ? this.findGroup(activeEditor) : undefined;
-			mainPart.activateGroup(activeTarget ?? destination);
+			mainPart.activateGroup(destination);
 			for (const group of [...mainPart.groups]) {
-				if (!this.originalGroupIds.has(group.id)) {
-					group.lock(false);
-					if (group.count === 0 && mainPart.count > 1) {
-						mainPart.removeGroup(group);
-					}
+				if (group.id === destination.id) {
+					continue;
+				}
+				group.lock(false);
+				if (group.count === 0 && mainPart.count > 1) {
+					mainPart.removeGroup(group);
 				}
 			}
-
-			if (this.originalLayout) {
-				mainPart.applyLayout(this.originalLayout);
-			}
-			const restoredActiveTarget = activeEditor && !activeEditor.isDisposed() ? this.findGroup(activeEditor) : undefined;
-			mainPart.activateGroup(restoredActiveTarget ?? originalActiveGroup ?? mainPart.activeGroup);
-			if (this.originalGroupWasMaximized) {
-				mainPart.arrangeGroups(GroupsArrangement.MAXIMIZE, restoredActiveTarget ?? mainPart.activeGroup);
-			}
+			mainPart.activateGroup(destination);
 		} finally {
 			for (const [groupId, wasLocked] of this.originalGroupLockStates) {
 				mainPart.getGroup(groupId)?.lock(wasLocked);
@@ -349,11 +337,8 @@ export class ChipOSSoloArtifactEditorGroupController extends Disposable {
 			this.originalEditorPlacements.clear();
 			this.originalGroupIds.clear();
 			this.originalGroupLockStates.clear();
-			this.createdGroupIds.clear();
 			this.groups.clear();
-			this.originalLayout = undefined;
 			this.originalActiveGroupId = undefined;
-			this.originalGroupWasMaximized = false;
 			this.entered = false;
 		}
 	}
@@ -374,7 +359,6 @@ export class ChipOSSoloArtifactEditorGroupController extends Disposable {
 		}
 		if (!group) {
 			group = mainPart.addGroup(mainPart.activeGroup, GroupDirection.RIGHT);
-			this.createdGroupIds.add(group.id);
 		}
 		group.lock(true);
 		this.groups.set(kind, group);
@@ -386,7 +370,6 @@ export class ChipOSSoloArtifactEditorGroupController extends Disposable {
 		let group = mainPart.groups.find(candidate => !this.originalGroupIds.has(candidate.id));
 		if (!group) {
 			group = mainPart.addGroup(mainPart.activeGroup, GroupDirection.RIGHT);
-			this.createdGroupIds.add(group.id);
 		}
 		group.lock(true);
 		return group;
@@ -394,6 +377,17 @@ export class ChipOSSoloArtifactEditorGroupController extends Disposable {
 
 	private countEditors(group: IEditorGroup, kind: ChipOSSoloArtifactEditorKind): number {
 		return group.editors.filter(editor => this.getKind(editor) === kind).length;
+	}
+
+	private showGroup(group: IEditorGroup): void {
+		const mainPart = this.editorGroupsService.mainPart;
+		if (mainPart.count > 1) {
+			// Maximize first: Grid keeps every sibling mounted and focuses the target
+			// without briefly restoring all hidden groups between Artifact panels.
+			mainPart.arrangeGroups(GroupsArrangement.MAXIMIZE, group);
+		} else {
+			mainPart.activateGroup(group);
+		}
 	}
 
 	private async relocateEditor(editor: EditorInput, source: IEditorGroup, target: IEditorGroup, state: IChipOSSoloArtifactEditorOpenState): Promise<boolean> {
@@ -426,7 +420,6 @@ export class ChipOSSoloArtifactEditorGroupController extends Disposable {
 		if (group.count === 0 && !this.originalGroupIds.has(group.id) && ![...this.groups.values()].some(candidate => candidate.id === group.id) && mainPart.count > 1) {
 			group.lock(false);
 			mainPart.removeGroup(group);
-			this.createdGroupIds.delete(group.id);
 		}
 	}
 

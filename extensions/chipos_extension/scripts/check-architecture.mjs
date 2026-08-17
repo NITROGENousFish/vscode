@@ -76,6 +76,7 @@ assert(frontendBundle.includes('soloArtifactEditorState'), 'Frontend bundle is m
 assert(!css.includes('.solo-artifact-tool-menu {'), 'Add Tool must use the Workbench overlay instead of a Webview-local menu.');
 assert(css.includes('height: var(--solo-title-bar-height, 35px);'), 'Artifact Tool Tabs must share the top Title Bar height.');
 assert(frontendBundle.includes('createArtifactPanelModel'), 'Artifact must use a dedicated panel state model.');
+assert(frontendBundle.includes('toolTabsByKind') && frontendBundle.includes('insertBefore'), 'Artifact Bar must reconcile mounted Tool Tabs instead of replaying their entrance animation on every state update.');
 assert(frontendBundle.includes('openKinds.includes(kind)') && frontendBundle.includes('activeKind = kind'), 'Artifact Tool types must activate singleton panel containers instead of creating duplicates.');
 assert(frontendBundle.includes('openKinds: model.snapshot().openKinds'), 'Add Tool must report open singleton panels for menu filtering.');
 assert(!frontendBundle.includes('closeItem') && !frontendBundle.includes('soloArtifactToolItemTabs'), 'Artifact must leave editor item tabs and close actions to the native EditorPart.');
@@ -88,7 +89,7 @@ assert(backendBundle.includes('workbench.action.chipos.soloArtifactState'), 'The
 assert(!backendBundle.includes('workbench.action.chipos.soloArtifactLayout') && !backendBundle.includes('workbench.action.chipos.soloArtifactTool"'), 'The backend must not race separate Artifact layout and tool commands.');
 assert(artifactPanelModel.includes('revision < this.revision') && artifactPanelModel.includes('lastIntentId'), 'Workbench Artifact state must reject stale revisions and consume intent once.');
 assert(artifactPanelModel.includes('sourceId !== this.sourceId'), 'A reloaded Artifact Webview must be able to begin a fresh revision sequence.');
-assert(workbenchContribution.includes('topologyChanged') && workbenchContribution.includes('soloArtifactLayoutTopology'), 'Artifact layout must distinguish topology changes from geometry-only updates.');
+assert(workbenchContribution.includes('topologyChanged') && workbenchContribution.includes('soloArtifactLayoutTopology') && workbenchContribution.includes('soloArtifactLayoutGeometry'), 'Artifact layout must distinguish topology, geometry and state-only updates.');
 assert(workbenchContribution.includes('this.soloArtifactToolVisible') && workbenchContribution.includes('this.activeSoloArtifactNativeToolKind === kind'), 'Native editor focus must not resurrect a closed outer Artifact panel.');
 assert(browserTabs.includes("ContextKeyExpr.has('chiposSoloArtifactBrowserActive')"), 'Browser must expose its native New Tab action inside the active Artifact Browser group.');
 assert(browserTabs.includes('BrowserViewCommandId.NewTab'), 'Artifact Browser plus must reuse the native blank Browser tab command.');
@@ -96,12 +97,15 @@ assert(browserWelcome.includes('暂无网页预览') && browserWelcome.includes(
 assert(workbenchContribution.includes("kind: 'terminal'") && workbenchContribution.includes('soloArtifactParts.register'), 'Terminal must register its shared Workbench Part projection.');
 assert(partRegistry.includes('shouldRestorePartVisible') && partRegistry.includes('revealInIdeAfterUse'), 'Workbench Part projections must preserve SOLO-created native content in IDE.');
 assert(editorGroupRegistry.includes('editor.editorId ?? editor.typeId'), 'Editor projection must classify inputs by editor metadata.');
-assert(editorGroupRegistry.includes('originalEditorPlacements') && editorGroupRegistry.includes('originalGroupLockStates'), 'SOLO grouping must capture the complete IDE placement state.');
+assert(editorGroupRegistry.includes('originalEditorPlacements') && editorGroupRegistry.includes('originalGroupLockStates'), 'SOLO grouping must capture IDE tab and lock state before projection.');
 assert(editorGroupRegistry.includes('enforcePartOptions({ closeEmptyGroups: false })'), 'SOLO grouping must retain original empty IDE groups until restoration.');
 assert(editorGroupRegistry.includes('GroupsArrangement.MAXIMIZE') && editorGroupRegistry.includes('ensureGroup(kind'), 'SOLO must expose one maximized native Editor Group per type.');
+assert(editorGroupRegistry.indexOf('mainPart.arrangeGroups(GroupsArrangement.MAXIMIZE, group)') < editorGroupRegistry.indexOf('mainPart.activateGroup(group)'), 'Artifact group switching must maximize before fallback activation so sibling groups never flash between panels.');
 assert(editorGroupRegistry.indexOf('await target.openEditor(editor') < editorGroupRegistry.indexOf('await source.closeEditor(editor'), 'Editor relocation must open the target before closing the source.');
-assert(editorGroupRegistry.includes('this.originalEditorPlacements.has(editor)') && editorGroupRegistry.includes('mainPart.applyLayout(this.originalLayout)'), 'SOLO must merge new inputs and restore the captured IDE layout.');
+assert(editorGroupRegistry.includes('const orderedEditors =') && editorGroupRegistry.includes('mainPart.activateGroup(destination)'), 'SOLO must merge every classified input into the IDE main editor group.');
 assert(workbenchContribution.includes('soloArtifactEditorGroups.routeEditor') && workbenchContribution.includes('soloArtifactEditorGroups.enter()') && workbenchContribution.includes('soloArtifactEditorGroups.leave()'), 'Workbench must route editors through the complete SOLO group lifecycle.');
+assert(workbenchContribution.indexOf('const groupedKinds = await this.soloArtifactEditorGroups.enter();') < workbenchContribution.indexOf("root.classList.add('chipos-solo-mode');"), 'SOLO must classify and prepaint native Artifact content before exposing its target layout.');
+assert(workbenchContribution.indexOf('this.soloHostTransition.prepareNativeParts(this.getNativeTransitionParts(), false);') < workbenchContribution.lastIndexOf('await this.soloArtifactEditorGroups.leave();'), 'IDE must arm the displaced target frame before merging and prepainting Artifact editor groups.');
 assert(workbenchContribution.includes('onWillShutdown') && workbenchContribution.includes('join.chiposSoloArtifactEditorGroups'), 'Temporary SOLO groups must be released before workbench persistence.');
 assert(!editorGroupRegistry.includes("viewState: { url: 'about:blank' }"), 'SOLO Browser new tabs must keep the native Integrated Browser empty-tab state.');
 assert(!editorGroupRegistry.includes('moveEditor('), 'SOLO relocation must not use moveEditor because it pins native previews.');
