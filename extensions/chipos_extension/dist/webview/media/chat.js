@@ -414,7 +414,7 @@
     updateStickyHeader();
   }
 
-  // node_modules/marked/lib/marked.esm.js
+  // ../../../vscode/extensions/chipos_extension/node_modules/marked/lib/marked.esm.js
   function _getDefaults() {
     return {
       async: false,
@@ -8423,11 +8423,6 @@ ${content}</tr>
       });
       afterNextPaint(() => {
         host2.send("surfaceModeCommitComplete", { transitionId: String(message?.data?.transitionId || "") });
-      });
-    });
-    document.getElementById("soloConversationExitToIde")?.addEventListener("click", () => {
-      host2.send("toggleSurfaceMode", {
-        soloLayout: { ...layout2.snapshot(), ...artifactRegion2.snapshot() }
       });
     });
     setFinalMode(layout2.state.surfaceMode === "solo");

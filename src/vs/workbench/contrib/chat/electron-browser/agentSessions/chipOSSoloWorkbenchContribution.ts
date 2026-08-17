@@ -242,6 +242,28 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 		};
 	}
 
+	private setGlobalModeSwitcherFloating(floating: boolean): void {
+		const root = mainWindow.document.documentElement;
+		if (floating && !root.classList.contains('chipos-global-mode-switcher-floating')) {
+			const switcher = mainWindow.document.querySelector<HTMLElement>('.part.titlebar .chipos-mode-switcher');
+			const bounds = switcher?.getBoundingClientRect();
+			if (!bounds || bounds.width <= 0 || bounds.height <= 0) {
+				return;
+			}
+			root.style.setProperty('--chipos-global-mode-switcher-top', `${Math.round(bounds.top)}px`);
+			root.style.setProperty('--chipos-global-mode-switcher-left', `${Math.round(bounds.left)}px`);
+			root.style.setProperty('--chipos-global-mode-switcher-width', `${Math.round(bounds.width)}px`);
+			root.classList.add('chipos-global-mode-switcher-floating');
+			return;
+		}
+		if (!floating) {
+			root.classList.remove('chipos-global-mode-switcher-floating');
+			root.style.removeProperty('--chipos-global-mode-switcher-top');
+			root.style.removeProperty('--chipos-global-mode-switcher-left');
+			root.style.removeProperty('--chipos-global-mode-switcher-width');
+		}
+	}
+
 	private isSoloLayoutActive(root: HTMLElement): boolean {
 		return this.inlineSoloMode.get() === true || root.classList.contains('chipos-solo-mode');
 	}
@@ -703,7 +725,6 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 	private getNativeTransitionParts(): IChipOSSoloNativePart[] {
 		const parts: IChipOSSoloNativePart[] = [];
 		for (const [part, direction] of [
-			[Parts.TITLEBAR_PART, 'up'],
 			[Parts.STATUSBAR_PART, 'down'],
 			[Parts.ACTIVITYBAR_PART, 'left'],
 			[Parts.SIDEBAR_PART, 'left'],
@@ -725,6 +746,7 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 
 		this.transitioning = true;
 		const enteringSolo = !this.inlineSoloMode.get();
+		this.setGlobalModeSwitcherFloating(true);
 		const activeEditorKindBeforeSolo = enteringSolo && this.editorService.activeEditor
 			? this.soloArtifactEditorGroups.getKind(this.editorService.activeEditor)
 			: undefined;
@@ -940,6 +962,7 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 			} finally {
 				panelGuard?.dispose();
 				root.classList.remove('chipos-ide-panel-target-hidden');
+				this.setGlobalModeSwitcherFloating(this.inlineSoloMode.get() === true);
 				this.transitioning = false;
 			}
 		}
