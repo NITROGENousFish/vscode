@@ -23,7 +23,6 @@ Solo Surface                         # soloSurface
 │  └─ History Main                  # soloHistoryMain
 ├─ Conversation Region              # soloConversationRegion
 │  ├─ Conversation Bar              # soloConversationBar
-│  │  └─ Exit to IDE Action         # soloConversationExitToIde
 │  └─ Conversation Main             # soloConversationMain
 └─ Artifact Region                  # soloArtifactRegion
    ├─ Artifact Bar                  # soloArtifactBar
@@ -49,6 +48,11 @@ History Region 与 Artifact Region 各自拥有一个 `Region Sash` 和一个
 Solo 模式的页面根节点，水平容纳三个 Region，并占满整个可用窗口。它不展示
 全局 VS Code Title Bar 或 Status Bar；Editor 工具可以把原生 Status Bar 嵌入
 自己的 Artifact Main。
+
+IDE/Solo Mode Switch 由 Workbench 全局持有，生命周期内只有一个 DOM 实例。进入
+Solo 后，该控件从原生 Title Bar 的同一视口锚点浮在 Webview 上方；History 展开时
+History Bar 预留其占位，History 收起时 Conversation Bar 预留同一占位。Webview
+不创建该控件的副本，模式动画也不销毁或重建它。
 
 ### Region
 

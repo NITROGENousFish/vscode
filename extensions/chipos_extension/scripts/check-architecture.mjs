@@ -35,8 +35,7 @@ for (const regionName of ['History', 'Conversation', 'Artifact']) {
 	assert(html.includes(`id="solo${regionName}TitleBar"`), `${regionName} must expose a named Solo Bar.`);
 	assert(html.includes(`id="solo${regionName}Main"`), `${regionName} must expose a named Solo Main.`);
 }
-assert(html.includes('id="soloConversationExitToIde"'), 'Conversation Bar is missing soloConversationExitToIde.');
-assert(html.includes('id="soloConversationExitToIde" class="solo-bar-action solo-surface-mode-switcher" type="button" role="switch" aria-checked="true"'), 'Solo Surface mode control must expose the active SOLO switch state.');
+assert(!html.includes('id="soloConversationExitToIde"'), 'The Webview must not duplicate the Workbench-owned IDE/SOLO mode switch.');
 assert(html.includes('id="soloConversationTitleActions"'), 'Conversation Bar is missing the shared title actions.');
 for (const artifactBarPart of ['soloArtifactToolTabs', 'soloArtifactAddTool', 'soloArtifactActiveToolBar', 'soloArtifactNewToolItem', 'soloArtifactEditorCompanionActions', 'soloArtifactCollapse']) {
 	assert(html.includes(`id="${artifactBarPart}"`), `Artifact Bar is missing ${artifactBarPart}.`);
@@ -115,6 +114,9 @@ assert(!manifest.contributes.menus['view/title'], 'ChipOS must not duplicate sha
 for (const titleBarVariable of ['--solo-title-bar-height', '--solo-mode-switcher-left', '--solo-mode-switcher-width']) {
 	assert(css.includes(titleBarVariable), `Generated styles are missing ${titleBarVariable}.`);
 }
+assert(css.includes('body.chipos-solo:not(.solo-history-collapsed) .solo-history-title-bar'), 'History Bar must reserve the global mode switch footprint.');
+assert(css.includes('body.chipos-solo.solo-history-collapsed .solo-conversation-title-bar'), 'Conversation Bar must reserve the global mode switch footprint when History is collapsed.');
+assert(workbenchContribution.includes('chipos-global-mode-switcher-floating'), 'Workbench must preserve one floating mode switch across IDE/Solo transitions.');
 assert(backendBundle.includes('conversationWidth'), 'Backend bundle must relay the stable Conversation Region width.');
 for (const forbiddenAnimationPrimitive of ['startViewTransition', '::view-transition-', 'duration: 380']) {
 	assert(!frontendBundle.includes(forbiddenAnimationPrimitive), `Frontend bundle still contains legacy animation primitive ${forbiddenAnimationPrimitive}.`);

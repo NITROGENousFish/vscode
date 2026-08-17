@@ -80,11 +80,5 @@ export function initializeSoloSurfaceController({ artifactRegion, bus, historyRe
 		});
 	});
 
-	document.getElementById('soloConversationExitToIde')?.addEventListener('click', () => {
-		host.send('toggleSurfaceMode', {
-			soloLayout: { ...layout.snapshot(), ...artifactRegion.snapshot() },
-		});
-	});
-
 	setFinalMode(layout.state.surfaceMode === 'solo');
 }

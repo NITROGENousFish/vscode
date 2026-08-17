@@ -130,6 +130,28 @@ html.chipos-solo-mode .monaco-workbench .part.statusbar {
 	pointer-events: none !important;
 }
 
+/* Keep the Workbench-owned mode switch as one stable DOM node while the IDE
+ * Title Bar and the Solo Regions trade places underneath it. The Title Bar is
+ * only a transparent stacking owner in this state; every other child remains
+ * hidden and non-interactive. */
+html.chipos-global-mode-switcher-floating .monaco-workbench .part.titlebar {
+	z-index: 8 !important;
+	box-shadow: none;
+	background: transparent !important;
+	visibility: hidden !important;
+	pointer-events: none !important;
+}
+
+html.chipos-global-mode-switcher-floating .monaco-workbench .part.titlebar .chipos-mode-switcher {
+	position: fixed !important;
+	top: var(--chipos-global-mode-switcher-top, 4px) !important;
+	left: var(--chipos-global-mode-switcher-left, 92px) !important;
+	z-index: 30;
+	width: var(--chipos-global-mode-switcher-width, auto);
+	visibility: visible !important;
+	pointer-events: auto !important;
+}
+
 html.chipos-solo-mode .monaco-workbench .part.auxiliarybar {
 	position: fixed;
 	top: 0;

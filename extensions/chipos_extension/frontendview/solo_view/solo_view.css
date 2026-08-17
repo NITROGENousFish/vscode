@@ -178,32 +178,9 @@ body.chipos-history-page:not(.chipos-solo) .solo-conversation-history-back {
 	height: 16px;
 }
 
-.solo-bar-action.solo-surface-mode-switcher {
-	display: none;
-	position: fixed;
-	top: calc((var(--solo-title-bar-height, 35px) - 24px) / 2);
-	left: var(--solo-mode-switcher-left, 92px);
-	z-index: 30;
-  width: auto;
-	min-width: var(--solo-mode-switcher-width, 104px);
-  height: 24px;
-  padding: 2px;
-  gap: 0;
-  border: var(--vscode-strokeThickness, 1px) solid var(--vscode-commandCenter-border, var(--vscode-panel-border));
-  border-radius: var(--vscode-cornerRadius-medium, 6px);
-  background: var(--vscode-commandCenter-background, var(--vscode-input-background));
-  white-space: nowrap;
-}
-
-.solo-bar-action.solo-surface-mode-switcher:hover {
-  background: var(--vscode-commandCenter-activeBackground, var(--vscode-toolbar-hoverBackground));
-  border-color: var(--vscode-commandCenter-activeBorder, var(--vscode-focusBorder));
-}
-
-body.chipos-solo .solo-surface-mode-switcher {
-	display: inline-flex;
-}
-
+/* The Workbench owns the one global IDE/SOLO switch. Reserve its viewport-fixed
+ * footprint in whichever Solo Bar currently passes underneath it so Region
+ * motion never causes the control to be destroyed, recreated, or covered. */
 body.chipos-solo:not(.solo-history-collapsed) .solo-history-title-bar {
 	padding-left: calc(var(--solo-mode-switcher-left, 92px) + var(--solo-mode-switcher-width, 104px) + 12px);
 }
@@ -214,28 +191,6 @@ body.chipos-solo.solo-history-collapsed .solo-conversation-title-bar {
 
 body.chipos-solo.solo-history-collapsed .solo-conversation-leading-divider {
 	display: block;
-}
-
-.solo-mode-switcher-segment {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  height: 100%;
-  padding: 0 6px;
-  border-radius: var(--vscode-cornerRadius-small, 4px);
-  color: var(--vscode-descriptionForeground);
-}
-
-.solo-mode-switcher-segment-current {
-  color: var(--vscode-titleBar-activeForeground, var(--vscode-foreground));
-  background: var(--vscode-toolbar-activeBackground, var(--vscode-toolbar-hoverBackground));
-  font-weight: var(--vscode-fontWeight-semiBold, 600);
-}
-
-.solo-mode-switcher-icon {
-  width: 14px;
-  height: 14px;
-  flex: 0 0 auto;
 }
 
 .solo-region-heading {
