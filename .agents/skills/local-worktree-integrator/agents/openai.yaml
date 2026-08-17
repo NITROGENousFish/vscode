@@ -1,0 +1,4 @@
+interface:
+  display_name: "Local Worktree Integrator"
+  short_description: "Review and merge local worktrees like pull requests"
+  default_prompt: "Use $local-worktree-integrator to inventory the selected Git worktrees, treat each branch as a local pull request, determine dependency order, run relevant checks, and merge authorized work into the local master branch. Keep operations local and preserve reusable worktrees unless removal is explicitly requested."

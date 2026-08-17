@@ -1,0 +1,4 @@
+interface:
+  display_name: "Find Code Simplifications"
+  short_description: "Find evidence-backed opportunities for net code deletion"
+  default_prompt: "Use $find-code-simplifications to audit the requested repository scope for well-proven simplifications. Start read-only, separate production consumers from tests and documentation, and report evidence before proposing changes."

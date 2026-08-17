@@ -1,0 +1,26 @@
+# Copy to <repository>/.agents/worktree-integrator.yaml and adapt it.
+version: 1
+
+# Exact local branch used as the integration target.
+integration_branch: master
+
+# `no-ff` preserves one merge commit per local worktree branch.
+merge_strategy: no-ff
+
+# `local-only` forbids implicit fetch, pull, push, or remote PR mutation.
+remote_policy: local-only
+
+# After a successful merge:
+# - keep: leave the feature branch at its merged tip;
+# - sync: fast-forward the reusable feature worktree to the new integration tip;
+# - retire: remove the worktree and delete the merged branch, but only with an
+#   explicit user request at execution time.
+post_merge_mode: sync
+
+# Empty means the agent discovers relevant commands from repository instructions
+# and the changed surface. Commands listed here are required for every merge.
+required_checks: []
+
+# Never interpreted as permission to remove worktrees or delete branches.
+# The user must name selected worktrees or explicitly request all eligible ones.
+worktree_selection: explicit
