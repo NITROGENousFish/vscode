@@ -5,22 +5,11 @@
   <aside id="soloArtifactRegion" class="solo-region solo-artifact-region" aria-label="Artifact region">
     <div id="soloArtifactChrome" class="solo-artifact-chrome">
       <header id="soloArtifactTitleBar" class="solo-title-bar solo-artifact-title-bar">
-        <div class="solo-region-heading">
+        <div id="soloArtifactToolHeading" class="solo-region-heading solo-artifact-tool-heading">
           <strong>Artifact</strong>
         </div>
-        <div class="solo-artifact-bar-actions">
-          <button id="soloArtifactAddTool" class="solo-bar-action solo-tool-add" type="button" title="添加工具" aria-label="添加工具" aria-haspopup="menu">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7 2h2v5h5v2H9v5H7V9H2V7h5V2z"/></svg>
-          </button>
-          <button id="soloArtifactCollapse" class="solo-bar-action" type="button" title="收起 Artifact (⌥⌘/)" aria-label="收起 Artifact" aria-controls="soloArtifactRegion" aria-expanded="true">
-            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5.7 3.7L10 8l-4.3 4.3 1.4 1.4L12.8 8 7.1 2.3 5.7 3.7z"/></svg>
-          </button>
-        </div>
-      </header>
-      <div id="soloArtifactToolBar" class="solo-artifact-tool-bar">
         <nav id="soloArtifactToolTabs" class="solo-artifact-tool-tabs" role="tablist" aria-label="已打开的 Artifact 工具"></nav>
         <div id="soloArtifactActiveToolBar" class="solo-artifact-active-tool-bar" aria-label="当前工具栏">
-          <div id="soloArtifactToolItemTabs" class="solo-artifact-tool-item-tabs" role="tablist" aria-label="当前工具项目"></div>
           <button id="soloArtifactNewToolItem" class="solo-artifact-new-tool-item hidden" type="button" title="新建项目" aria-label="新建项目">
             <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7 2h2v5h5v2H9v5H7V9H2V7h5V2z"/></svg>
           </button>
@@ -33,9 +22,17 @@
             </button>
           </div>
         </div>
-      </div>
+        <div class="solo-artifact-bar-actions">
+          <button id="soloArtifactAddTool" class="solo-bar-action solo-tool-add" type="button" title="添加工具" aria-label="添加工具" aria-haspopup="menu">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7 2h2v5h5v2H9v5H7V9H2V7h5V2z"/></svg>
+          </button>
+          <button id="soloArtifactCollapse" class="solo-bar-action" type="button" title="收起 Artifact (⌥⌘/)" aria-label="收起 Artifact" aria-controls="soloArtifactRegion" aria-expanded="true">
+            <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M5.7 3.7L10 8l-4.3 4.3 1.4 1.4L12.8 8 7.1 2.3 5.7 3.7z"/></svg>
+          </button>
+        </div>
+      </header>
     </div>
-    <div id="soloArtifactMain" class="solo-region-main solo-artifact-main" data-bar-height="0" aria-label="当前 Artifact 工具内容">
+    <div id="soloArtifactMain" class="solo-region-main solo-artifact-main" aria-label="当前 Artifact 工具内容">
       <div class="solo-artifact-tool-chooser" id="soloArtifactToolChooser">
         <strong>打开工具</strong>
         <span>选择要在 Artifact Region 中打开的功能。</span>

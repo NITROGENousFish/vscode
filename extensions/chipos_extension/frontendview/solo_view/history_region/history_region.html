@@ -13,8 +13,23 @@
       </div>
     </header>
     <div id="soloHistoryMain" class="solo-region-main solo-history-main">
+      <button id="soloHistoryNewSession" class="solo-history-new-session" type="button" title="新任务 (⌃⌘N)">
+        <span class="solo-history-new-session-label">
+          <svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M7 2h2v5h5v2H9v5H7V9H2V7h5V2z"/></svg>
+          <span>新任务</span>
+        </span>
+        <kbd>⌃⌘N</kbd>
+      </button>
+      <div class="solo-history-section-heading">
+        <span>任务</span>
+        <span id="soloHistoryCount" class="solo-history-count" aria-label="任务数量">0</span>
+      </div>
       <div id="soloHistoryItems" class="solo-history-items">
-        <p class="solo-history-empty">还没有保存的会话。新建会话后会显示在这里。</p>
+        <div class="solo-history-empty">
+          <svg width="28" height="28" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M2 2h12v9H8.7L5 14v-3H2V2Zm1.5 1.5v6h3V11l1.7-1.5h4.3v-6h-9Z"/></svg>
+          <strong>和智能体对话</strong>
+          <span>开始你的第一个任务吧</span>
+        </div>
       </div>
     </div>
   </aside>

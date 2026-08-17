@@ -50,8 +50,8 @@ export function registerCommands(
 				chatProvider.selectSoloArtifactTool(kind);
 			}
 		}),
-		vscode.commands.registerCommand('chipos.soloArtifactEditorGroupState', (state: unknown) => {
-			chatProvider.setSoloArtifactEditorGroupState(state);
+		vscode.commands.registerCommand('chipos.soloArtifactEditorState', (state: unknown) => {
+			chatProvider.setSoloArtifactEditorState(state);
 		}),
 		vscode.commands.registerCommand('chipos.toggleSoloArtifactCompanion', (companion: unknown) => {
 			if (isSoloArtifactCompanion(companion)) {

@@ -30,7 +30,7 @@ Solo Surface                         # soloSurface
    │  ├─ Artifact Tool Tabs         # soloArtifactToolTabs
    │  ├─ Add Tool Action            # soloArtifactAddTool
    │  ├─ Active Tool Bar            # soloArtifactActiveToolBar
-   │  │  ├─ Tool Item Tabs          # soloArtifactToolItemTabs
+   │  │  ├─ New Item Action         # soloArtifactNewToolItem
    │  │  └─ Editor Companion Actions # soloArtifactEditorCompanionActions
    │  └─ Collapse Action            # soloArtifactCollapse
    └─ Artifact Main                 # soloArtifactMain
@@ -75,7 +75,8 @@ Main。`Artifact Main` 是所有 Artifact Tool 内容的唯一视口。
 ### 已打开工具
 
 `Artifact Tool Tabs` 显示所有已打开工具，每个 Tool Tab 可以关闭。当前工具的
-项目标签与布局操作放在 `Active Tool Bar`；实际工具内容显示在 `Artifact Main`。
+新建与布局操作放在 `Active Tool Bar`；编辑器项目标签由原生 EditorPart 显示，
+实际工具内容显示在 `Artifact Main`。
 
 ### Editor 工具
 
@@ -92,20 +93,24 @@ Terminal 使用 VS Code 原生 Bottom Panel，并占满 Artifact Main。此处�
 
 ### Browser 工具
 
-Browser 使用 VS Code 原生 Editor，并独占 Artifact Main。它不显示 Bottom Panel、
-Primary Side Bar 或 Status Bar，也不显示通用 Editor Title Actions；Browser 自己的
-导航栏与页面内容保留。Browser 和 Editor 的 `EditorInput` 都留在主窗口的
-`EditorPart` 中：进入 Solo 时按注册的内容类型移入临时工具组，退出 Solo 时统一
-合并回进入前的主编辑器组。Artifact 只投影分组和标签，不创建外部 Workbench 窗口。
+Browser 使用 VS Code 原生 Editor。它不显示 Bottom Panel、Primary Side Bar 或 Status
+Bar；原生 Editor Title、Title Actions、导航栏、Open Tabs 预览切换与页面内容全部保留。
+Browser 和 Editor 仍共用主窗口唯一的 `EditorPart`，但 Solo 生命周期会把它们临时收拢
+到两个锁定的原生 Editor Group。选择 Browser 时只最大化 Browser Group，选择 Editor
+时只最大化 Editor Group，因此两类原生标签不会出现在同一标签栏。
+
+每种类型在 Solo 中固定为一个 Group。Solo 内新打开、拖拽或分屏产生的输入会按
+`editorId/typeId` 路由回对应类型；辅助窗口不参与重组。退出 Solo 前先恢复进入时的
+Group 布局、标签顺序、preview/pinned、sticky、transient 与锁定状态，再让 IDE 内容
+重新显示；Solo 中新建的输入合入进入 Solo 时活动的 IDE Group。
 
 `Artifact Tool Tabs` 是 Artifact 内部 Title Bar，使用与 Solo 顶层 Title Bar
-相同的高度。没有项目标签或伴随操作时，`Active Tool Bar` 不占据空白高度。
+相同的高度。没有新建或伴随操作时，`Active Tool Bar` 不占据空白宽度。
 
-除 Terminal 外，带项目的 Artifact Tool 在 `Active Tool Bar` 中使用统一的
-Editor 风格 `Tool Item Tabs`。每个项目标签支持激活和关闭；工具在注册时声明
-`supportsNewItem` 后，标签行右侧显示新增操作。Browser 和 Editor 已注册新增与
-关闭能力，后续 PDF、VNC 等预览通过同一工具定义/Editor Group Adapter 注册，
-不为各预览复制一套标签样式或生命周期。
+Artifact 不绘制 Tool Item Tabs，也不代理项目关闭。文件、Notebook、自定义编辑器和
+Extension Webview 统一映射为 Editor，Browser 映射为 Browser；两者的标签、关闭、
+菜单和 Toolbar 全部来自原生 EditorPart。工具声明
+`supportsNewItem` 后只显示新增操作。
 
 ## 代码命名规则
 
@@ -142,29 +147,26 @@ frontendview/solo_view/
 | `soloArtifactTool` | Webview → Extension | 新建、激活或关闭 Artifact Tool |
 | `soloArtifactToolMenu` | Webview → Extension → Workbench | 在 Workbench 最高浮层打开 Add Tool 菜单 |
 | `soloArtifactToolMenuSelection` | Workbench → Extension → Webview | 将 Add Tool 菜单选择交还 Artifact 状态机 |
-| `soloArtifactEditorGroupState` | Workbench → Extension | 同步按 `EditorInput` 类型标记生成的编辑器工具组 |
+| `soloArtifactEditorState` | Workbench → Extension → Webview | 同步 `{ activeKind, hasEditorEditors, hasBrowserEditors }` 编辑器投影状态 |
 | `toggleSoloArtifactCompanion` | Workbench → Extension → Webview | 让 Editor 快捷键复用伴随区域按钮的切换状态机 |
 | `soloArtifactLayout` | Webview → Extension | 同步 Artifact Main 与原生伴随区域布局 |
-| `soloArtifactToolState` | Extension → Webview | 同步 Artifact Tool Tabs 与项目状态 |
 
 Artifact Tool Tabs 按类型保持单例。`Editor`、`Terminal`、`Browser` 和 `Changes`
-一旦打开，就从 Add Tool 菜单中移除；重复选择只激活已有 Tool。每个 Tool 内仍可拥有
-多个项目（例如多个文件、Browser 页面或终端实例），由 Active Tool Bar 或对应原生控件切换。
-`soloArtifactTool` 的项目级动作使用 `new` 与 `closeItem`；工具容器关闭继续使用
-`close`，两类关闭不能混用。重新添加已释放的 Browser 会恢复其保留页面；只有
-Browser 项目标签行的 `+` 会向现有 Browser 容器新增页面。
+一旦打开，就从 Add Tool 菜单中移除；重复选择只激活已有 Tool。`soloArtifactTool`
+仅支持 `activate | new | close`。`close` 只隐藏外层 Tool，不关闭、移动或重排任何
+原生编辑器输入；Browser 与 Editor 的项目由原生控件切换。
 
-Solo 不复制底层窗体。Browser、Editor、PDF、VNC 等 EditorInput 型工具注册
-`ChipOSSoloArtifactEditorGroupAdapter`，进入 Solo 时只重组同一批输入，退出时把
-进入前已有输入恢复到原分组和标签位置，并把 Solo 新建输入合并到进入前的活动组。
+Solo 不复制底层窗体。`ChipOSSoloArtifactEditorGroupController` 通过
+`editorId ?? typeId` 识别 Meta 类型，在进入时记录 IDE 布局并建立类型 Group，在运行中
+串行归组，在退出或 shutdown 前恢复 IDE。迁移采用先向目标 Group 打开、再从源 Group
+关闭的顺序，避免 Browser Input 被提前 dispose，并允许恢复原始 preview 状态。
 Terminal 以及未来的 Extension/ViewContainer 型 Side Panel 注册
 `ChipOSSoloArtifactPartRegistry`，复用同一个 Workbench Part；如果用户在 Solo
 中启用了原本隐藏的 Part，返回 IDE 后该 Part 保持可见，内部实例与状态不重建。
 
 `soloArtifactLayout` 的字段固定为：
 
-- `width`：Artifact Region 宽度。
-- `barHeight`：Artifact Bar 总高度。
+- `mainBounds`：Artifact Main 的精确 `{ left, top, width, height }` 窗口矩形。
 - `visible`：当前是否显示原生 Artifact Tool。
 - `bottomPanelVisible`：原生 Bottom Panel 是否展开。
 - `rightSideBarVisible`：右侧 Primary Side Bar 是否展开。

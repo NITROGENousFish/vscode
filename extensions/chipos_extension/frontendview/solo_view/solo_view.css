@@ -60,7 +60,11 @@ body.chipos-solo .solo-conversation-region {
 
 body.chipos-solo .solo-artifact-region {
   grid-column: 5;
-  border-left: var(--vscode-strokeThickness, 1px) solid var(--vscode-panel-border);
+	box-sizing: border-box;
+	margin: 4px 4px 4px 0;
+	border: var(--vscode-strokeThickness, 1px) solid var(--vscode-panel-border);
+	border-radius: var(--vscode-cornerRadius-large, 8px);
+	background: var(--vscode-sideBar-background, var(--vscode-editor-background));
 }
 
 body.chipos-solo .solo-region-main {
@@ -392,24 +396,23 @@ body.chipos-solo.solo-artifact-collapsed:not(.solo-artifact-auto-collapsed) .sol
 
 .solo-artifact-title-bar {
 	display: flex;
+	justify-content: flex-start;
+	gap: 4px;
+	padding: 0 6px;
 }
 
-/* Artifact retains its tool tabs below its own title bar. This chrome is
- * measured as one unit so native Artifact tools still start below both rows. */
+/* Artifact keeps one persistent title surface. Switching tools only changes
+ * tabs and content, preserving spatial orientation and native viewport state. */
 .solo-artifact-chrome {
+	position: relative;
+	z-index: 4;
 	flex: 0 0 auto;
 	width: 100%;
 	min-width: 0;
 }
 
-.solo-artifact-tool-bar {
-	display: flex;
-	flex: 0 0 auto;
-	flex-direction: column;
-	width: 100%;
-	min-width: 0;
-	background: var(--vscode-sideBar-background, var(--vscode-editor-background));
-}
+.solo-artifact-tool-heading { flex: 0 0 auto; }
+body.solo-artifact-has-tool .solo-artifact-tool-heading { display: none; }
 
 .solo-artifact-tool-choice {
   min-height: 28px;
@@ -430,28 +433,19 @@ body.chipos-solo.solo-artifact-collapsed:not(.solo-artifact-auto-collapsed) .sol
   outline: none;
 }
 
-.solo-artifact-tool-tabs,
-.solo-artifact-tool-item-tabs {
+.solo-artifact-tool-tabs {
   display: flex;
   align-items: center;
+	flex: 1 1 auto;
+	height: 100%;
   min-width: 0;
   overflow-x: auto;
   overflow-y: hidden;
+	gap: 2px;
   scrollbar-width: none;
 }
 
-.solo-artifact-tool-tabs::-webkit-scrollbar,
-.solo-artifact-tool-item-tabs::-webkit-scrollbar { display: none; }
-
-.solo-artifact-tool-tabs {
-	box-sizing: border-box;
-	flex: 0 0 var(--solo-title-bar-height, 35px);
-	height: var(--solo-title-bar-height, 35px);
-	min-height: 0;
-  padding: 0 6px;
-	border-bottom: var(--vscode-strokeThickness, 1px) solid var(--vscode-panel-border);
-  gap: 2px;
-}
+.solo-artifact-tool-tabs::-webkit-scrollbar { display: none; }
 
 .solo-artifact-tool-tabs:empty { display: none; }
 
@@ -460,17 +454,25 @@ body.chipos-solo.solo-artifact-collapsed:not(.solo-artifact-auto-collapsed) .sol
   align-items: center;
   flex: 0 0 auto;
   max-width: 180px;
-  height: 100%;
+	height: 28px;
   border-radius: var(--vscode-cornerRadius-small, 4px);
+	animation: solo-artifact-tab-in 160ms cubic-bezier(0.2, 0, 0, 1) both;
+	transition: background-color 160ms ease-out;
 }
 
-.solo-artifact-tool-tab-shell:hover { background: var(--vscode-list-hoverBackground); }
+.solo-artifact-tool-tab-shell:hover,
+.solo-artifact-tool-tab-shell:focus-within,
+.solo-artifact-tool-tab-shell.active {
+	background: var(--vscode-toolbar-activeBackground, var(--vscode-toolbar-hoverBackground));
+}
 
 .solo-artifact-tool-tab {
-  position: relative;
+	display: inline-flex;
+	align-items: center;
+	gap: 4px;
   min-width: 0;
   height: 100%;
-  padding: 0 4px 0 8px;
+	padding: 0 6px;
   border: 0;
   color: var(--vscode-descriptionForeground);
   background: transparent;
@@ -485,32 +487,40 @@ body.chipos-solo.solo-artifact-collapsed:not(.solo-artifact-auto-collapsed) .sol
   color: var(--vscode-foreground);
 }
 
-.solo-artifact-tool-tab[aria-selected="true"]::after {
-  content: '';
-  position: absolute;
-  right: 0;
-  bottom: 0;
-  left: 4px;
-  height: 2px;
-  background: var(--vscode-focusBorder);
+.solo-artifact-tool-icon {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	flex: 0 0 auto;
+	width: 16px;
+	height: 16px;
 }
+
+.solo-artifact-tool-icon svg { width: 16px; height: 16px; }
+.solo-artifact-tool-tab-label { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 .solo-artifact-tool-close {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex: 0 0 auto;
-  width: 22px;
-  height: 22px;
-  margin-right: 2px;
+	width: 20px;
+	height: 20px;
+	margin-right: 4px;
   padding: 0;
   border: 0;
   border-radius: var(--vscode-cornerRadius-small, 4px);
   color: var(--vscode-descriptionForeground);
   background: transparent;
   font-size: 16px;
+	opacity: 0;
   cursor: pointer;
+	transition: opacity 120ms ease-out, background-color 120ms ease-out;
 }
+
+.solo-artifact-tool-tab-shell:hover .solo-artifact-tool-close,
+.solo-artifact-tool-tab-shell:focus-within .solo-artifact-tool-close,
+.solo-artifact-tool-tab-shell.active .solo-artifact-tool-close { opacity: 1; }
 
 .solo-artifact-tool-close:hover {
   color: var(--vscode-foreground);
@@ -518,84 +528,25 @@ body.chipos-solo.solo-artifact-collapsed:not(.solo-artifact-auto-collapsed) .sol
 }
 
 .solo-artifact-tool-tab:focus-visible,
-.solo-artifact-tool-close:focus-visible,
-.solo-artifact-inner-tab:focus-visible {
+.solo-artifact-tool-close:focus-visible {
   outline: var(--vscode-strokeThickness, 1px) solid var(--vscode-focusBorder);
   outline-offset: calc(-1 * var(--vscode-strokeThickness, 1px));
 }
 
 .solo-artifact-active-tool-bar {
   display: none;
-	box-sizing: border-box;
   align-items: center;
+	justify-content: flex-end;
+	flex: 0 0 auto;
   min-width: 0;
-	height: var(--solo-title-bar-height, 35px);
-	min-height: var(--solo-title-bar-height, 35px);
-	padding: 0;
-	border-bottom: var(--vscode-strokeThickness, 1px) solid var(--vscode-panel-border);
-	background: var(--vscode-editorGroupHeader-tabsBackground, var(--vscode-editor-background));
+	height: 100%;
+  padding: 0;
 }
 
 body.solo-artifact-has-active-tool-bar .solo-artifact-active-tool-bar {
   display: flex;
 }
 
-.solo-artifact-tool-item-tabs {
-  flex: 1 1 auto;
-	height: 100%;
-}
-
-.solo-artifact-inner-tab-shell {
-	display: inline-flex;
-	align-items: center;
-  flex: 0 0 auto;
-	max-width: 180px;
-	height: 100%;
-	border-right: var(--vscode-strokeThickness, 1px) solid var(--vscode-tab-border, var(--vscode-panel-border));
-	color: var(--vscode-tab-inactiveForeground, var(--vscode-descriptionForeground));
-	background: var(--vscode-tab-inactiveBackground, var(--vscode-editorGroupHeader-tabsBackground));
-}
-
-.solo-artifact-inner-tab-shell:has(.solo-artifact-inner-tab[aria-selected="true"]) {
-	color: var(--vscode-tab-activeForeground, var(--vscode-foreground));
-	background: var(--vscode-tab-activeBackground, var(--vscode-editor-background));
-}
-
-.solo-artifact-inner-tab {
-	position: relative;
-	min-width: 0;
-	height: 100%;
-	padding: 0 6px 0 10px;
-	border: 0;
-	color: inherit;
-	background: transparent;
-  font: inherit;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-  cursor: pointer;
-}
-
-.solo-artifact-inner-tab[aria-selected="true"] {
-	color: inherit;
-}
-
-.solo-artifact-inner-tab[aria-selected="true"]::before {
-	content: '';
-	position: absolute;
-	top: 0;
-	right: 0;
-	left: 0;
-	height: 1px;
-	background: var(--vscode-tab-activeBorderTop, var(--vscode-focusBorder));
-}
-
-.solo-artifact-inner-tab-shell:hover {
-	color: var(--vscode-tab-hoverForeground, var(--vscode-foreground));
-	background: var(--vscode-tab-hoverBackground, var(--vscode-list-hoverBackground));
-}
-
-.solo-artifact-inner-tab-close,
 .solo-artifact-new-tool-item {
 	display: inline-flex;
 	align-items: center;
@@ -612,41 +563,30 @@ body.solo-artifact-has-active-tool-bar .solo-artifact-active-tool-bar {
 	cursor: pointer;
 }
 
-.solo-artifact-inner-tab-close {
-	width: 22px;
-	height: 22px;
-	margin-right: 4px;
-	color: inherit;
-	font-size: 16px;
-	opacity: 0;
-}
-
-.solo-artifact-inner-tab-shell:hover .solo-artifact-inner-tab-close,
-.solo-artifact-inner-tab[aria-selected='true'] + .solo-artifact-inner-tab-close,
-.solo-artifact-inner-tab-close:focus-visible {
-	opacity: 0.78;
-}
-
 .solo-artifact-new-tool-item {
 	margin: 0 4px;
 }
 
-.solo-artifact-inner-tab-close:hover,
 .solo-artifact-new-tool-item:hover {
 	background: var(--vscode-toolbar-hoverBackground);
 }
 
-.solo-artifact-new-tool-item.hidden,
-.solo-artifact-inner-tab-close.hidden { display: none; }
+.solo-artifact-new-tool-item.hidden { display: none; }
 
-.solo-artifact-inner-tab-close:focus-visible,
 .solo-artifact-new-tool-item:focus-visible {
 	outline: var(--vscode-strokeThickness, 1px) solid var(--vscode-focusBorder);
 	outline-offset: calc(-1 * var(--vscode-strokeThickness, 1px));
 }
 
 .solo-artifact-active-tool-bar .solo-artifact-editor-companion-actions {
-	margin-right: 6px;
+	margin-right: 2px;
+}
+
+.solo-artifact-bar-actions { margin-left: auto; }
+
+@keyframes solo-artifact-tab-in {
+	from { opacity: 0; transform: translateY(-3px); }
+	to { opacity: 1; transform: translateY(0); }
 }
 
 .solo-artifact-main {
@@ -719,4 +659,6 @@ body.solo-artifact-has-tool .solo-artifact-tool-chooser { display: none; }
 @media (prefers-reduced-motion: reduce) {
   body.chipos-solo * { scroll-behavior: auto !important; }
   body.chipos-solo.solo-layout-settling .solo-surface { transition: none; }
+	.solo-artifact-tool-tab-shell { animation: none; transition: none; }
+	.solo-artifact-tool-close { transition: none; }
 }

@@ -29,21 +29,50 @@ function relativeTime(value) {
 
 export function createHistoryRegion({ bus, host, layout }) {
 	let ideHistoryView;
+	let activeTraceId = '';
+
+	function createEmptyState() {
+		const empty = document.createElement('div');
+		empty.className = 'solo-history-empty';
+		const icon = document.createElementNS?.('http://www.w3.org/2000/svg', 'svg') ?? document.createElement('svg');
+		icon.setAttribute('width', '28');
+		icon.setAttribute('height', '28');
+		icon.setAttribute('viewBox', '0 0 16 16');
+		icon.setAttribute('fill', 'currentColor');
+		icon.setAttribute('aria-hidden', 'true');
+		const path = document.createElementNS?.('http://www.w3.org/2000/svg', 'path') ?? document.createElement('path');
+		path.setAttribute('d', 'M2 2h12v9H8.7L5 14v-3H2V2Zm1.5 1.5v6h3V11l1.7-1.5h4.3v-6h-9Z');
+		icon.append(path);
+		const title = document.createElement('strong');
+		title.textContent = '和智能体对话';
+		const description = document.createElement('span');
+		description.textContent = '开始你的第一个任务吧';
+		empty.append(icon, title, description);
+		return empty;
+	}
 
 	function render(entries) {
 		const container = document.getElementById('soloHistoryItems');
+		const count = document.getElementById('soloHistoryCount');
 		if (!container) {
 			return;
 		}
 		const items = Array.isArray(entries) ? entries : [];
+		if (count) {
+			count.textContent = String(items.length);
+		}
 		if (!items.length) {
-			container.innerHTML = '<p class="solo-history-empty">还没有保存的会话。新建会话后会显示在这里。</p>';
+			container.replaceChildren(createEmptyState());
 			return;
 		}
-		container.replaceChildren(...items.map(entry => {
+		container.replaceChildren(...items.map((entry, index) => {
 			const button = document.createElement('button');
 			button.type = 'button';
 			button.className = 'solo-history-item';
+			button.style.setProperty('--solo-history-item-index', String(Math.min(index, 8)));
+			const selected = entry.traceId && entry.traceId === activeTraceId;
+			button.classList.toggle('active', !!selected);
+			button.setAttribute('aria-current', selected ? 'true' : 'false');
 			const label = document.createElement('span');
 			label.className = 'solo-history-label';
 			label.textContent = entry.label || '未命名会话';
@@ -53,6 +82,7 @@ export function createHistoryRegion({ bus, host, layout }) {
 			button.append(label, time);
 			button.title = label.textContent;
 			button.addEventListener('click', () => {
+				activeTraceId = entry.traceId || '';
 				host.send('resumeByTrace', { traceId: entry.traceId });
 				ideHistoryView.close();
 			});
@@ -75,6 +105,11 @@ export function createHistoryRegion({ bus, host, layout }) {
 
 	function initialize() {
 		ideHistoryView = createIdeHistoryView({ host, renderHistory: render });
+		document.getElementById('soloHistoryNewSession')?.addEventListener('click', () => {
+			activeTraceId = '';
+			host.send('executeTitleBarCommand', { command: 'chipos.newSession' });
+			requestAnimationFrame(() => document.getElementById('chatInput')?.focus({ preventScroll: true }));
+		});
 		document.getElementById('soloHistoryCollapse')?.addEventListener('click', () => void layout.toggle('history'));
 		document.getElementById('soloHistoryRestore')?.addEventListener('click', () => void layout.toggle('history', true));
 		document.getElementById('soloHistoryBack')?.addEventListener('click', ideHistoryView.close);

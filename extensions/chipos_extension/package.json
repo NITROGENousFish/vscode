@@ -270,6 +270,8 @@
   },
   "scripts": {
     "compile": "node scripts/build.mjs",
+    "preview": "node scripts/preview.mjs --open",
+    "preview:build": "node scripts/preview.mjs --build-only",
     "test:solo-layout": "node --test frontendview/solo_view/layoutGeometry.test.mjs",
     "test:solo-artifact": "node --test frontendview/solo_view/artifact_region/artifactToolSingleton.test.mjs",
     "typecheck": "tsc --project tsconfig.json --noEmit",

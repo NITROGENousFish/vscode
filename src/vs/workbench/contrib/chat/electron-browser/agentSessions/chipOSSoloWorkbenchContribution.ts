@@ -8,7 +8,10 @@ import { Dimension } from '../../../../../base/browser/dom.js';
 import { AnchorAlignment } from '../../../../../base/browser/ui/contextview/contextview.js';
 import { mainWindow } from '../../../../../base/browser/window.js';
 import { Action } from '../../../../../base/common/actions.js';
+import { Codicon } from '../../../../../base/common/codicons.js';
+import { onUnexpectedError } from '../../../../../base/common/errors.js';
 import { Disposable, DisposableStore, dispose } from '../../../../../base/common/lifecycle.js';
+import { ThemeIcon } from '../../../../../base/common/themables.js';
 import { localize } from '../../../../../nls.js';
 import { CommandsRegistry, ICommandService } from '../../../../../platform/commands/common/commands.js';
 import { ConfigurationTarget, IConfigurationService } from '../../../../../platform/configuration/common/configuration.js';
@@ -17,17 +20,17 @@ import { IContextMenuService } from '../../../../../platform/contextview/browser
 import { IInstantiationService } from '../../../../../platform/instantiation/common/instantiation.js';
 import { IProductService } from '../../../../../platform/product/common/productService.js';
 import { IQuickInputService, QuickInputHideReason } from '../../../../../platform/quickinput/common/quickInput.js';
+import { WORKBENCH_MENU_MOTION_CLASS, workbenchMenuCloseAnimation } from '../../../../browser/actions/menuMotion.js';
 import { PaneComposite } from '../../../../browser/panecomposite.js';
 import { IWorkbenchContribution } from '../../../../common/contributions.js';
 import { GroupModelChangeKind } from '../../../../common/editor.js';
-import { EditorInput } from '../../../../common/editor/editorInput.js';
 import { ViewContainerLocation } from '../../../../common/views.js';
-import { EditorGroupLayout, GroupsArrangement, IEditorGroup, IEditorGroupsService } from '../../../../services/editor/common/editorGroupsService.js';
+import { IEditorGroupsService, IEditorPart } from '../../../../services/editor/common/editorGroupsService.js';
 import { IEditorService } from '../../../../services/editor/common/editorService.js';
 import { ActivityBarPosition, IWorkbenchLayoutService, LayoutSettings, PanelAlignment, Parts, Position } from '../../../../services/layout/browser/layoutService.js';
 import { ILifecycleService } from '../../../../services/lifecycle/common/lifecycle.js';
 import { IPaneCompositePartService } from '../../../../services/panecomposite/browser/panecomposite.js';
-import { ChipOSSoloArtifactEditorGroupRegistry, ChipOSSoloBrowserEditorGroupAdapter, ChipOSSoloFilesEditorGroupAdapter } from './chipOSSoloArtifactEditorGroups.js';
+import { ChipOSSoloArtifactEditorGroupController, ChipOSSoloArtifactEditorKind } from './chipOSSoloArtifactEditorGroups.js';
 import { ChipOSSoloArtifactPartRegistry } from './chipOSSoloArtifactPartRegistry.js';
 import { CHIPOS_SOLO_TRANSITION_DURATION, ChipOSSoloHostTransition, IChipOSSoloHostBounds, IChipOSSoloNativePart } from './chipOSSoloHostTransition.js';
 
@@ -41,7 +44,7 @@ const CHIPOS_SOLO_TRANSITION_START_DELAY = 48;
 const CHIPOS_SOLO_ARTIFACT_TOOL_COMMAND_ID = 'workbench.action.chipos.soloArtifactTool';
 const CHIPOS_SOLO_ARTIFACT_LAYOUT_COMMAND_ID = 'workbench.action.chipos.soloArtifactLayout';
 const CHIPOS_SOLO_ARTIFACT_TOOL_MENU_COMMAND_ID = 'workbench.action.chipos.soloArtifactToolMenu';
-const CHIPOS_SOLO_ARTIFACT_EDITOR_GROUP_STATE_COMMAND_ID = 'chipos.soloArtifactEditorGroupState';
+const CHIPOS_SOLO_ARTIFACT_EDITOR_STATE_COMMAND_ID = 'chipos.soloArtifactEditorState';
 const CHIPOS_SOLO_ARTIFACT_DEFAULT_WIDTH = 360;
 const CHIPOS_SOLO_ARTIFACT_SIDE_BAR_DEFAULT_WIDTH = 240;
 const CHIPOS_SOLO_ARTIFACT_BOTTOM_PANEL_DEFAULT_HEIGHT = 260;
@@ -56,22 +59,29 @@ export const ChipOSInlineSoloModeContext = new RawContextKey<boolean>('chiposInl
 export const ChipOSSoloArtifactEditorContext = new RawContextKey<boolean>('chiposSoloArtifactEditorActive', false);
 
 type ChipOSSoloArtifactNativeToolKind = 'files' | 'terminal' | 'browser';
-type ChipOSSoloArtifactEditorToolKind = Exclude<ChipOSSoloArtifactNativeToolKind, 'terminal'>;
-type ChipOSSoloArtifactMainEditorToolKind = ChipOSSoloArtifactEditorToolKind;
 type ChipOSSoloArtifactToolKind = ChipOSSoloArtifactNativeToolKind | 'changes';
 
 interface IChipOSSoloArtifactToolCommandArgs {
 	readonly kind?: ChipOSSoloArtifactToolKind;
 	readonly action?: string;
-	readonly item?: string;
+}
+
+interface IChipOSSoloArtifactMainBounds {
+	readonly height: number;
+	readonly left: number;
+	readonly top: number;
+	readonly width: number;
+}
+
+interface IChipOSSoloArtifactEditorPartLayout {
+	layout(width: number, height: number, top: number, left: number): void;
 }
 
 interface IChipOSSoloArtifactLayoutArgs {
-	readonly width?: number;
-	readonly visible?: boolean;
-	readonly barHeight?: number;
 	readonly bottomPanelVisible?: boolean;
+	readonly mainBounds?: IChipOSSoloArtifactMainBounds;
 	readonly rightSideBarVisible?: boolean;
+	readonly visible?: boolean;
 }
 
 interface IChipOSSoloLayoutSnapshot {
@@ -95,8 +105,8 @@ interface IChipOSTitleBarLayout {
 
 interface IChipOSSoloArtifactLayoutSnapshot {
 	readonly activeNativeToolKind?: ChipOSSoloArtifactNativeToolKind;
-	readonly barHeight: number;
 	readonly bottomPanelVisible: boolean;
+	readonly mainBounds?: IChipOSSoloArtifactMainBounds;
 	readonly rightSideBarVisible: boolean;
 	readonly toolVisible: boolean;
 	readonly width: number;
@@ -124,7 +134,7 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 	private panelSizeBeforeSolo = { width: 0, height: 0 };
 	private soloConversationWidth = 0;
 	private soloArtifactWidth = CHIPOS_SOLO_ARTIFACT_DEFAULT_WIDTH;
-	private soloArtifactBarHeight = 0;
+	private soloArtifactMainBounds: IChipOSSoloArtifactMainBounds | undefined;
 	private soloArtifactToolVisible = false;
 	private soloArtifactBottomPanelVisible = false;
 	private soloArtifactRightSideBarVisible = false;
@@ -135,16 +145,9 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 	private terminalTabsEnabledMemoryBeforeSolo: boolean | undefined;
 	private panelPositionBeforeSolo = Position.BOTTOM;
 	private panelAlignmentBeforeSolo: PanelAlignment = 'center';
-	private readonly soloArtifactToolEditors = new Map<ChipOSSoloArtifactEditorToolKind, EditorInput>();
-	private readonly soloArtifactToolEditorSets = new Map<ChipOSSoloArtifactEditorToolKind, Set<EditorInput>>();
-	private readonly soloArtifactEditorGroups: ChipOSSoloArtifactEditorGroupRegistry;
+	private readonly soloArtifactEditorGroups: ChipOSSoloArtifactEditorGroupController;
 	private readonly soloArtifactParts: ChipOSSoloArtifactPartRegistry;
 	private activeSoloArtifactNativeToolKind: ChipOSSoloArtifactNativeToolKind | undefined;
-	private pendingSoloArtifactToolKind: ChipOSSoloArtifactMainEditorToolKind | undefined;
-	private pendingSoloArtifactToolPreviousEditor: EditorInput | undefined;
-	private soloIdeActiveEditorGroup: IEditorGroup | undefined;
-	private soloIdeEditorLayout: EditorGroupLayout | undefined;
-	private soloIdeEditorGroupWasMaximized = false;
 	private readonly soloHostTransition: ChipOSSoloHostTransition;
 	private transitionSerial = 0;
 	private soloArtifactToolRequestSerial = 0;
@@ -167,12 +170,7 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 		this.soloHostTransition = this._register(instantiationService.createInstance(ChipOSSoloHostTransition));
 		this.inlineSoloMode = ChipOSInlineSoloModeContext.bindTo(contextKeyService);
 		this.soloArtifactEditorActive = ChipOSSoloArtifactEditorContext.bindTo(contextKeyService);
-		this.soloArtifactEditorGroups = this._register(new ChipOSSoloArtifactEditorGroupRegistry({
-			getTargetGroup: () => this.getSoloArtifactEditorGroupTarget(),
-		}, this.editorGroupsService, this.editorService));
-		// Specialized adapters must precede the Files fallback.
-		this.soloArtifactEditorGroups.register(new ChipOSSoloBrowserEditorGroupAdapter());
-		this.soloArtifactEditorGroups.register(new ChipOSSoloFilesEditorGroupAdapter());
+		this.soloArtifactEditorGroups = this._register(new ChipOSSoloArtifactEditorGroupController(this.editorGroupsService, this.editorService));
 		this.soloArtifactParts = this._register(new ChipOSSoloArtifactPartRegistry());
 		this._register(this.soloArtifactParts.register({
 			kind: 'terminal',
@@ -187,49 +185,51 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 			this._register(CommandsRegistry.registerCommand(CHIPOS_SOLO_ARTIFACT_LAYOUT_COMMAND_ID, (_accessor, options?: IChipOSSoloArtifactLayoutArgs) => this.updateSoloArtifactLayout(options)));
 			this._register(CommandsRegistry.registerCommand(CHIPOS_SOLO_ARTIFACT_TOOL_MENU_COMMAND_ID, (_accessor, options?: IChipOSSoloArtifactToolMenuArgs) => this.showSoloArtifactToolMenu(options)));
 			this._register(this.editorService.onDidActiveEditorChange(() => {
-				this.captureSoloArtifactToolEditor();
-				this.syncSoloArtifactEditorGroupState();
+				const editor = this.editorService.activeEditor;
+				if (this.inlineSoloMode.get() && editor && !this.soloArtifactEditorGroups.isReconciling) {
+					const kind = this.soloArtifactEditorGroups.getKind(editor);
+					const group = this.soloArtifactEditorGroups.getGroup(kind);
+					if (group?.contains(editor, { strictEquals: true })) {
+						this.activeSoloArtifactNativeToolKind = kind;
+						this.soloArtifactToolVisible = true;
+						this.applySoloArtifactLayout();
+					}
+				}
+				this.syncSoloArtifactEditorState();
 			}));
 			this._register(this.editorService.onDidEditorsChange(e => {
 				const editor = e.event.editor;
-				const kind = editor ? this.soloArtifactEditorGroups.getKind(editor) : undefined;
-				if (e.event.kind === GroupModelChangeKind.EDITOR_OPEN && editor && this.inlineSoloMode.get() && !this.soloArtifactEditorGroups.isReconciling && (kind === 'files' || kind === 'browser')) {
+				if (e.event.kind === GroupModelChangeKind.EDITOR_OPEN && editor && this.inlineSoloMode.get() && !this.soloArtifactEditorGroups.isReconciling) {
+					const kind = this.soloArtifactEditorGroups.getKind(editor);
 					const activate = this.soloArtifactToolVisible && this.activeSoloArtifactNativeToolKind === kind;
-					const targetGroup = this.soloArtifactEditorGroups.getGroup(kind);
-					if (targetGroup?.id === e.groupId) {
-						targetGroup.pinEditor(editor);
-					} else {
-						this.soloArtifactEditorGroups.routeEditor(e.groupId, editor, activate);
-					}
-					this.rememberSoloArtifactToolEditor(kind, editor);
-					if (activate) {
+					void this.soloArtifactEditorGroups.routeEditor(e.groupId, editor, activate).then(() => {
+						const currentKind = this.activeSoloArtifactNativeToolKind;
+						if (!activate && this.soloArtifactToolVisible && (currentKind === 'files' || currentKind === 'browser')) {
+							return this.soloArtifactEditorGroups.activate(currentKind);
+						}
+						return undefined;
+					}).then(() => {
 						this.applySoloArtifactLayout();
-					} else {
-						this.restoreCurrentSoloArtifactNativeToolFocus();
-					}
-				}
-				this.syncSoloArtifactEditorGroupState();
-			}));
-			this._register(this.soloArtifactEditorGroups.onDidRouteEditor(e => {
-				if (e.kind === 'files' || e.kind === 'browser') {
-					this.rememberSoloArtifactToolEditor(e.kind, e.editor);
-				}
-			}));
-			this._register(this.quickInputService.onHide(() => {
-				if (!this.inlineSoloMode.get() || !this.soloArtifactToolVisible || this.transitioning) {
+						this.syncSoloArtifactEditorState();
+					}, onUnexpectedError);
 					return;
 				}
-				// Browser's URL picker is a modal editor while SOLO forces modal
-				// presentation. Once it closes, restore the selected Artifact group so
-				// the transient modal group cannot leave the editor grid unmaximized.
-				void this.restoreSoloArtifactTool().then(() => this.syncSoloArtifactEditorGroupState());
+				this.syncSoloArtifactEditorState();
 			}));
-			this._register(lifecycleService.onWillShutdown(() => {
-				// Editor groups are persisted by the workbench. If the window closes
-				// while SOLO is active, merge the temporary tool groups before layout
-				// serialization so the next launch starts in the normal IDE layout.
-				this.releaseSoloArtifactToolGroups();
+			this._register(this.quickInputService.onHide(() => {
+				const kind = this.activeSoloArtifactNativeToolKind;
+				if (!this.inlineSoloMode.get() || !this.soloArtifactToolVisible || this.transitioning || (kind !== 'files' && kind !== 'browser')) {
+					return;
+				}
+				void this.soloArtifactEditorGroups.activate(kind).then(() => {
+					this.applySoloArtifactLayout();
+					this.syncSoloArtifactEditorState();
+				}, onUnexpectedError);
 			}));
+			this._register(lifecycleService.onWillShutdown(event => event.join(this.soloArtifactEditorGroups.leave(), {
+				id: 'join.chiposSoloArtifactEditorGroups',
+				label: localize('join.chiposSoloArtifactEditorGroups', "Restoring Editor Layout"),
+			})));
 			// ChipOS uses the stock VS Code IDE ordering: Explorer on the left and
 			// the Agent auxiliary bar on the right. SOLO temporarily reverses the
 			// primary side bar to build its spatial track, so also repair a persisted
@@ -257,10 +257,8 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 
 	private applySoloArtifactLayout(): void {
 		const root = mainWindow.document.documentElement;
-		root.style.setProperty('--chipos-solo-artifact-width', `${this.soloArtifactWidth}px`);
-		root.style.setProperty('--chipos-solo-artifact-bar-height', `${this.soloArtifactBarHeight}px`);
-
-		const visible = this.soloArtifactToolVisible && this.activeSoloArtifactNativeToolKind !== undefined && this.isSoloLayoutActive(root);
+		const bounds = this.soloArtifactMainBounds;
+		const visible = this.soloArtifactToolVisible && this.activeSoloArtifactNativeToolKind !== undefined && !!bounds && this.isSoloLayoutActive(root);
 		const editorVisible = visible && (this.activeSoloArtifactNativeToolKind === 'files' || this.activeSoloArtifactNativeToolKind === 'browser');
 		const editorCompanionsVisible = visible && this.activeSoloArtifactNativeToolKind === 'files';
 		const terminalVisible = visible && this.activeSoloArtifactNativeToolKind === 'terminal';
@@ -278,29 +276,31 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 		root.classList.toggle('chipos-solo-artifact-bottom-panel-visible', bottomPanelVisible);
 		root.classList.toggle('chipos-solo-artifact-side-bar-visible', sideBarVisible);
 		root.classList.toggle('chipos-solo-artifact-terminal-visible', terminalVisible);
-		if (!visible) {
+		if (!visible || !bounds) {
 			if (this.inlineSoloMode.get()) {
 				this.layoutService.setPartHidden(true, Parts.PANEL_PART);
 				this.layoutService.setPartHidden(true, Parts.SIDEBAR_PART);
-			}
-			if (this.inlineSoloMode.get() && this.editorSizeBeforeSolo.width > 0) {
-				this.layoutService.setSize(Parts.EDITOR_PART, this.editorSizeBeforeSolo);
 				this.layoutService.layout();
 			}
 			return;
 		}
-		// Artifact Main is the only native-tool viewport in SOLO. Browser uses only
-		// the maximized, type-marked editor group. Files can add
-		// the optional Panel, primary side bar and Status Bar companions; Terminal
-		// keeps only the Panel.
+
+		root.style.setProperty('--chipos-solo-artifact-main-left', `${bounds.left}px`);
+		root.style.setProperty('--chipos-solo-artifact-main-top', `${bounds.top}px`);
+		root.style.setProperty('--chipos-solo-artifact-main-width', `${bounds.width}px`);
+		root.style.setProperty('--chipos-solo-artifact-main-height', `${bounds.height}px`);
+
+		// Artifact Main projects the existing native EditorPart without changing
+		// its editor groups. Files can add the optional Panel, primary side bar and
+		// Status Bar companions; Terminal keeps only the Panel.
 		const sideBarWidth = sideBarVisible ? Math.min(
-			Math.max(0, this.soloArtifactWidth - 320),
-			Math.max(190, Math.min(CHIPOS_SOLO_ARTIFACT_SIDE_BAR_DEFAULT_WIDTH, Math.round(this.soloArtifactWidth * 0.2)))
+			Math.max(0, bounds.width - 320),
+			Math.max(190, Math.min(CHIPOS_SOLO_ARTIFACT_SIDE_BAR_DEFAULT_WIDTH, Math.round(bounds.width * 0.2)))
 		) : 0;
-		const mainWidth = Math.max(320, this.soloArtifactWidth - sideBarWidth);
-		const availableHeight = Math.max(240, mainWindow.innerHeight - this.soloArtifactBarHeight - statusBarHeight);
+		const mainWidth = Math.max(0, bounds.width - sideBarWidth);
+		const availableHeight = Math.max(0, bounds.height - statusBarHeight);
 		const panelHeight = bottomPanelVisible ? Math.min(
-			Math.max(140, availableHeight - 220),
+			Math.max(0, availableHeight - 220),
 			Math.max(180, Math.min(CHIPOS_SOLO_ARTIFACT_BOTTOM_PANEL_DEFAULT_HEIGHT, Math.round(availableHeight * 0.32)))
 		) : 0;
 		root.style.setProperty('--chipos-solo-artifact-side-bar-width', `${sideBarWidth}px`);
@@ -312,11 +312,18 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 		if (sideBarVisible) {
 			this.layoutService.setSize(Parts.SIDEBAR_PART, { width: sideBarWidth, height: availableHeight });
 		}
-		this.layoutService.setSize(Parts.EDITOR_PART, { width: mainWidth, height: Math.max(100, availableHeight - panelHeight) });
+		const editorHeight = Math.max(0, availableHeight - panelHeight);
 		if (bottomPanelVisible) {
 			this.layoutService.setSize(Parts.PANEL_PART, { width: mainWidth, height: panelHeight });
 		}
 		this.layoutService.layout();
+		if (editorVisible) {
+			// The Workbench grid still regards EditorPart as its center view, while
+			// CSS projects its container into Artifact Main. Relayout the native
+			// editor grid against that exact projected box so every group, title and
+			// custom editor receives the same content dimensions as its container.
+			(this.editorGroupsService.mainPart as IEditorPart & IChipOSSoloArtifactEditorPartLayout).layout(mainWidth, editorHeight, bounds.top, bounds.left);
+		}
 		if (terminalVisible) {
 			this.layoutSoloTerminalPanel();
 		}
@@ -337,14 +344,20 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 	}
 
 	private updateSoloArtifactLayout(options?: IChipOSSoloArtifactLayoutArgs): void {
-		const width = options?.width;
-		if (typeof width === 'number' && Number.isFinite(width) && width > 0) {
-			const maximumWidth = Math.max(240, mainWindow.innerWidth - 240);
-			this.soloArtifactWidth = Math.round(Math.min(maximumWidth, Math.max(240, width)));
-		}
-		const barHeight = options?.barHeight;
-		if (typeof barHeight === 'number' && Number.isFinite(barHeight) && barHeight >= 0) {
-			this.soloArtifactBarHeight = Math.round(Math.min(mainWindow.innerHeight, barHeight));
+		const mainBounds = options?.mainBounds;
+		if (mainBounds
+			&& Number.isFinite(mainBounds.left) && Number.isFinite(mainBounds.top)
+			&& Number.isFinite(mainBounds.width) && mainBounds.width > 0
+			&& Number.isFinite(mainBounds.height) && mainBounds.height > 0) {
+			const left = Math.round(Math.min(mainWindow.innerWidth, Math.max(0, mainBounds.left)));
+			const top = Math.round(Math.min(mainWindow.innerHeight, Math.max(0, mainBounds.top)));
+			this.soloArtifactMainBounds = {
+				height: Math.round(Math.min(mainWindow.innerHeight - top, mainBounds.height)),
+				left,
+				top,
+				width: Math.round(Math.min(mainWindow.innerWidth - left, mainBounds.width)),
+			};
+			this.soloArtifactWidth = this.soloArtifactMainBounds.width;
 		}
 		if (typeof options?.visible === 'boolean') {
 			this.soloArtifactToolVisible = options.visible;
@@ -364,8 +377,8 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 	private captureSoloArtifactLayoutSnapshot(): void {
 		this.soloArtifactLayoutSnapshot = {
 			activeNativeToolKind: this.activeSoloArtifactNativeToolKind,
-			barHeight: this.soloArtifactBarHeight,
 			bottomPanelVisible: this.soloArtifactBottomPanelVisible,
+			mainBounds: this.soloArtifactMainBounds,
 			rightSideBarVisible: this.soloArtifactRightSideBarVisible,
 			toolVisible: this.soloArtifactToolVisible,
 			width: this.soloArtifactWidth,
@@ -378,8 +391,8 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 			if (typeof snapshot.artifactWidth === 'number' && Number.isFinite(snapshot.artifactWidth) && snapshot.artifactWidth > 0) {
 				this.soloArtifactLayoutSnapshot = {
 					activeNativeToolKind: previous?.activeNativeToolKind,
-					barHeight: previous?.barHeight ?? this.soloArtifactBarHeight,
 					bottomPanelVisible: previous?.bottomPanelVisible ?? this.soloArtifactBottomPanelVisible,
+					mainBounds: previous?.mainBounds,
 					rightSideBarVisible: previous?.rightSideBarVisible ?? this.soloArtifactRightSideBarVisible,
 					toolVisible: previous?.toolVisible ?? this.soloArtifactToolVisible,
 					width: Math.round(snapshot.artifactWidth),
@@ -391,8 +404,8 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 					: snapshot.activeToolKind ? undefined : this.soloArtifactLayoutSnapshot?.activeNativeToolKind;
 				this.soloArtifactLayoutSnapshot = {
 					activeNativeToolKind,
-					barHeight: this.soloArtifactLayoutSnapshot?.barHeight ?? this.soloArtifactBarHeight,
 					bottomPanelVisible: snapshot.bottomPanelVisible ?? this.soloArtifactLayoutSnapshot?.bottomPanelVisible ?? false,
+					mainBounds: this.soloArtifactLayoutSnapshot?.mainBounds,
 					rightSideBarVisible: snapshot.rightSideBarVisible ?? this.soloArtifactLayoutSnapshot?.rightSideBarVisible ?? false,
 					toolVisible: snapshot.artifactVisible !== false && (snapshot.nativeToolVisible ?? this.soloArtifactLayoutSnapshot?.toolVisible ?? false),
 					width: this.soloArtifactLayoutSnapshot?.width ?? this.soloArtifactWidth,
@@ -404,8 +417,8 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 			return;
 		}
 		this.activeSoloArtifactNativeToolKind = saved.activeNativeToolKind;
-		this.soloArtifactBarHeight = saved.barHeight;
 		this.soloArtifactBottomPanelVisible = saved.bottomPanelVisible;
+		this.soloArtifactMainBounds = saved.mainBounds;
 		this.soloArtifactRightSideBarVisible = saved.rightSideBarVisible;
 		this.soloArtifactToolVisible = saved.toolVisible;
 		this.soloArtifactWidth = saved.width;
@@ -414,7 +427,8 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 	private async restoreSoloArtifactTool(): Promise<void> {
 		const kind = this.activeSoloArtifactNativeToolKind;
 		if (this.soloArtifactToolVisible && kind && kind !== 'terminal') {
-			await this.activateSoloArtifactToolEditor(kind);
+			await this.soloArtifactEditorGroups.activate(kind);
+			this.applySoloArtifactLayout();
 			return;
 		}
 		this.applySoloArtifactLayout();
@@ -438,23 +452,23 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 			x: overlayRect.left + Math.min(overlayRect.width, Math.max(0, relativeX)),
 			y: overlayRect.top + Math.min(overlayRect.height, Math.max(0, relativeY)),
 		};
-		const createAction = (kind: ChipOSSoloArtifactToolKind, label: string) => new Action(
+		const createAction = (kind: ChipOSSoloArtifactToolKind, label: string, icon: ThemeIcon) => new Action(
 			`workbench.action.chipos.soloArtifactToolMenu.${kind}`,
 			label,
-			undefined,
+			ThemeIcon.asClassName(icon),
 			true,
 			() => this.commandService.executeCommand('chipos.soloArtifactToolMenuSelection', kind)
 		);
 		const openKinds = new Set(options?.openKinds ?? []);
-		const toolDefinitions: readonly { readonly kind: ChipOSSoloArtifactToolKind; readonly label: string }[] = [
-			{ kind: 'files', label: localize('chipOSSoloArtifactToolMenu.files', "Editor") },
-			{ kind: 'terminal', label: localize('chipOSSoloArtifactToolMenu.terminal', "Terminal") },
-			{ kind: 'browser', label: localize('chipOSSoloArtifactToolMenu.browser', "Browser") },
-			{ kind: 'changes', label: localize('chipOSSoloArtifactToolMenu.changes', "Changes") },
+		const toolDefinitions: readonly { readonly icon: ThemeIcon; readonly kind: ChipOSSoloArtifactToolKind; readonly label: string }[] = [
+			{ icon: Codicon.files, kind: 'files', label: localize('chipOSSoloArtifactToolMenu.files', "Editor") },
+			{ icon: Codicon.terminal, kind: 'terminal', label: localize('chipOSSoloArtifactToolMenu.terminal', "Terminal") },
+			{ icon: Codicon.globe, kind: 'browser', label: localize('chipOSSoloArtifactToolMenu.browser', "Browser") },
+			{ icon: Codicon.diffMultiple, kind: 'changes', label: localize('chipOSSoloArtifactToolMenu.changes', "Changes") },
 		];
 		const actions = toolDefinitions
 			.filter(action => !openKinds.has(action.kind))
-			.map(action => createAction(action.kind, action.label));
+			.map(action => createAction(action.kind, action.label, action.icon));
 		if (!actions.length) {
 			return;
 		}
@@ -462,6 +476,8 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 		this.contextMenuService.showContextMenu({
 			getAnchor: () => anchor,
 			anchorAlignment: AnchorAlignment.RIGHT,
+			closeAnimation: workbenchMenuCloseAnimation,
+			getMenuClassName: () => WORKBENCH_MENU_MOTION_CLASS,
 			layer: 10,
 			getActions: () => actions,
 			onHide: () => dispose(actions),
@@ -473,209 +489,39 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 		this.soloArtifactToolVisible = false;
 		this.soloArtifactBottomPanelVisible = false;
 		this.soloArtifactRightSideBarVisible = false;
+		this.soloArtifactMainBounds = undefined;
 		this.activeSoloArtifactNativeToolKind = undefined;
-		this.clearPendingSoloArtifactToolEditor();
 		root.classList.remove('chipos-solo-artifact-tool-visible', 'chipos-solo-artifact-editor-visible', 'chipos-solo-artifact-browser-visible', 'chipos-solo-artifact-bottom-panel-visible', 'chipos-solo-artifact-side-bar-visible', 'chipos-solo-artifact-terminal-visible');
-		root.style.removeProperty('--chipos-solo-artifact-width');
-		root.style.removeProperty('--chipos-solo-artifact-bar-height');
+		root.style.removeProperty('--chipos-solo-artifact-main-left');
+		root.style.removeProperty('--chipos-solo-artifact-main-top');
+		root.style.removeProperty('--chipos-solo-artifact-main-width');
+		root.style.removeProperty('--chipos-solo-artifact-main-height');
 		root.style.removeProperty('--chipos-solo-artifact-side-bar-width');
 		root.style.removeProperty('--chipos-solo-artifact-bottom-panel-height');
 		root.style.removeProperty('--chipos-solo-artifact-status-bar-height');
 	}
 
-	private clearPendingSoloArtifactToolEditor(): void {
-		this.pendingSoloArtifactToolKind = undefined;
-		this.pendingSoloArtifactToolPreviousEditor = undefined;
-	}
-
-	private getSoloArtifactEditorGroupTarget(): IEditorGroup {
-		const mainPart = this.editorGroupsService.mainPart;
-		return (this.soloIdeActiveEditorGroup && mainPart.getGroup(this.soloIdeActiveEditorGroup.id))
-			?? mainPart.activeGroup;
-	}
-
-	private rememberSoloArtifactToolEditor(kind: ChipOSSoloArtifactEditorToolKind, editor: EditorInput): void {
-		const group = this.soloArtifactEditorGroups.getGroup(kind);
-		if (group?.contains(editor)) {
-			// Browser and file commands open previews by default. SOLO's `+` means
-			// add an item to this tool container, so pin every captured input before
-			// the next New command can replace the preview slot.
-			group.pinEditor(editor);
-		}
-		let editors = this.soloArtifactToolEditorSets.get(kind);
-		if (!editors) {
-			editors = new Set<EditorInput>();
-			this.soloArtifactToolEditorSets.set(kind, editors);
-		}
-		editors.add(editor);
-		this.soloArtifactToolEditors.set(kind, editor);
-	}
-
-	private syncSoloArtifactEditorGroupState(): void {
+	private syncSoloArtifactEditorState(): void {
 		if (!this.inlineSoloMode.get()) {
 			return;
 		}
 		const activeKind = this.activeSoloArtifactNativeToolKind === 'files' || this.activeSoloArtifactNativeToolKind === 'browser'
 			? this.activeSoloArtifactNativeToolKind
 			: undefined;
-		void this.commandService.executeCommand(CHIPOS_SOLO_ARTIFACT_EDITOR_GROUP_STATE_COMMAND_ID, {
-			activeKind,
-			groups: this.soloArtifactEditorGroups.getStates(),
-			replaceEditorGroups: true,
+		void this.commandService.executeCommand(CHIPOS_SOLO_ARTIFACT_EDITOR_STATE_COMMAND_ID, {
+			...this.soloArtifactEditorGroups.getState(activeKind),
 		});
 	}
 
-	private ensureSoloArtifactToolGroup(kind: ChipOSSoloArtifactMainEditorToolKind): IEditorGroup {
-		return this.soloArtifactEditorGroups.ensureGroup(kind);
-	}
-
-	private releaseSoloArtifactToolGroups(): void {
-		const mainPart = this.editorGroupsService.mainPart;
-		const originalGroup = (this.soloIdeActiveEditorGroup && mainPart.getGroup(this.soloIdeActiveEditorGroup.id))
-			?? mainPart.activeGroup;
-		mainPart.activateGroup(originalGroup);
-		this.soloArtifactEditorGroups.releaseAll(true);
-
-		if (this.soloIdeEditorLayout) {
-			mainPart.applyLayout(this.soloIdeEditorLayout);
-		}
-		const restoredOriginalGroup = mainPart.getGroup(originalGroup.id);
-		if (restoredOriginalGroup) {
-			mainPart.activateGroup(restoredOriginalGroup);
-			if (this.soloIdeEditorGroupWasMaximized) {
-				mainPart.arrangeGroups(GroupsArrangement.MAXIMIZE, restoredOriginalGroup);
-			}
-		}
-		this.soloIdeActiveEditorGroup = undefined;
-		this.soloIdeEditorLayout = undefined;
-		this.soloIdeEditorGroupWasMaximized = false;
-	}
-
-	private captureSoloArtifactToolEditor(): void {
-		if (!this.soloArtifactToolVisible || !this.isSoloLayoutActive(mainWindow.document.documentElement) || this.soloArtifactEditorGroups.isReconciling) {
-			return;
-		}
-
-		const pendingKind = this.pendingSoloArtifactToolKind;
-		const editor = this.editorService.activeEditor;
-		if (!editor || editor.isDisposed()) {
-			return;
-		}
-		if (pendingKind && editor !== this.pendingSoloArtifactToolPreviousEditor) {
-			this.clearPendingSoloArtifactToolEditor();
-			const targetGroup = this.soloArtifactEditorGroups.getGroup(pendingKind);
-			const liveTargetGroup = targetGroup && this.editorGroupsService.mainPart.getGroup(targetGroup.id);
-			const sourceGroup = this.editorGroupsService.mainPart.groups.find(group => group.contains(editor));
-			if (liveTargetGroup && sourceGroup) {
-				if (sourceGroup.id !== liveTargetGroup.id) {
-					sourceGroup.moveEditor(editor, liveTargetGroup, { pinned: true });
-				}
-				if (liveTargetGroup.contains(editor)) {
-					this.editorGroupsService.mainPart.activateGroup(liveTargetGroup);
-					this.editorGroupsService.mainPart.arrangeGroups(GroupsArrangement.MAXIMIZE, liveTargetGroup);
-					this.activeSoloArtifactNativeToolKind = pendingKind;
-					this.rememberSoloArtifactToolEditor(pendingKind, editor);
-					this.applySoloArtifactLayout();
-				}
-			}
-			return;
-		}
-
-		if (!pendingKind && this.activeSoloArtifactNativeToolKind === 'files') {
-			const kind = this.activeSoloArtifactNativeToolKind;
-			const targetGroup = this.soloArtifactEditorGroups.getGroup(kind);
-			const liveTargetGroup = targetGroup && this.editorGroupsService.mainPart.getGroup(targetGroup.id);
-			const sourceGroup = this.editorGroupsService.mainPart.groups.find(group => group.contains(editor));
-			if (liveTargetGroup && sourceGroup) {
-				if (sourceGroup.id !== liveTargetGroup.id) {
-					sourceGroup.moveEditor(editor, liveTargetGroup, { pinned: true });
-				}
-				if (liveTargetGroup.contains(editor)) {
-					this.editorGroupsService.mainPart.activateGroup(liveTargetGroup);
-					this.editorGroupsService.mainPart.arrangeGroups(GroupsArrangement.MAXIMIZE, liveTargetGroup);
-					this.rememberSoloArtifactToolEditor(kind, editor);
-				}
-			}
-		}
-	}
-
-	private async createSoloArtifactToolEditor(kind: ChipOSSoloArtifactEditorToolKind): Promise<void> {
-		if (kind === 'browser') {
-			await this.soloArtifactEditorGroups.openNew(kind);
-			return;
-		}
-
-		const group = this.ensureSoloArtifactToolGroup(kind);
-		this.pendingSoloArtifactToolKind = kind;
-		this.pendingSoloArtifactToolPreviousEditor = group.activeEditor ?? undefined;
-
-		// Quick Open returns before the user chooses a file, so the pending
-		// listener remains armed until the selection changes the active editor.
-		await this.commandService.executeCommand(QUICK_OPEN_COMMAND_ID);
-		this.captureSoloArtifactToolEditor();
-	}
-
-	private async activateSoloArtifactToolEditor(kind: ChipOSSoloArtifactEditorToolKind, itemId?: string, requestSerial = this.soloArtifactToolRequestSerial): Promise<void> {
-		this.clearPendingSoloArtifactToolEditor();
-		// Publish the selection before activating its editor group. Group activation
-		// fires onDidActiveEditorChange synchronously; leaving the previous `files`
-		// selection in place would classify and move the Browser input as a file.
+	private async activateSoloArtifactToolEditor(kind: ChipOSSoloArtifactEditorKind, requestSerial = this.soloArtifactToolRequestSerial): Promise<void> {
 		this.activeSoloArtifactNativeToolKind = kind;
 		this.soloArtifactToolVisible = true;
-		const group = this.ensureSoloArtifactToolGroup(kind);
-		let editor = itemId ? this.soloArtifactEditorGroups.getEditor(kind, itemId) : undefined;
-		editor ??= this.soloArtifactToolEditors.get(kind);
-		const trackedEditors = this.soloArtifactToolEditorSets.get(kind);
-		if (editor && (editor.isDisposed() || !group.contains(editor))) {
-			if (editor.isDisposed()) {
-				trackedEditors?.delete(editor);
-			}
-			editor = undefined;
-		}
-		if (!editor && trackedEditors) {
-			for (const candidate of Array.from(trackedEditors).reverse()) {
-				if (candidate.isDisposed()) {
-					trackedEditors.delete(candidate);
-				} else if (!editor && group.contains(candidate)) {
-					editor = candidate;
-				}
-			}
-		}
-		if (!editor) {
-			this.soloArtifactToolEditors.delete(kind);
-			// This is a dedicated, empty group, so it is safe to reveal. Files can
-			// receive a later showTextDocument call; Browser remains an empty pure
-			// Browser viewport until its New action creates a page.
-			this.applySoloArtifactLayout();
-			this.layoutService.focusPart(Parts.EDITOR_PART, mainWindow);
-			return;
-		}
-
-		this.rememberSoloArtifactToolEditor(kind, editor);
 		this.applySoloArtifactLayout();
-		await group.openEditor(editor, { pinned: true });
+		await this.soloArtifactEditorGroups.activate(kind);
 		if (requestSerial === this.soloArtifactToolRequestSerial && this.activeSoloArtifactNativeToolKind === kind) {
 			this.layoutService.focusPart(Parts.EDITOR_PART, mainWindow);
-		} else {
-			this.restoreCurrentSoloArtifactNativeToolFocus();
 		}
-	}
-
-	private restoreCurrentSoloArtifactNativeToolFocus(): void {
-		const kind = this.activeSoloArtifactNativeToolKind;
-		if (!this.soloArtifactToolVisible || !kind) {
-			return;
-		}
-		if (kind === 'terminal') {
-			this.layoutService.focusPart(Parts.PANEL_PART, mainWindow);
-			return;
-		}
-		const group = this.soloArtifactEditorGroups.getGroup(kind);
-		if (group) {
-			this.editorGroupsService.mainPart.activateGroup(group);
-			this.editorGroupsService.mainPart.arrangeGroups(GroupsArrangement.MAXIMIZE, group);
-			this.layoutService.focusPart(Parts.EDITOR_PART, mainWindow);
-		}
+		this.syncSoloArtifactEditorState();
 	}
 
 	private async runSoloArtifactTool(options?: IChipOSSoloArtifactToolCommandArgs): Promise<void> {
@@ -687,35 +533,12 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 			return;
 		}
 		if (action === 'close') {
-			if (kind === 'files' || kind === 'browser') {
-				this.soloArtifactEditorGroups.release(kind, true);
-			}
 			if (this.activeSoloArtifactNativeToolKind === kind) {
 				this.soloArtifactToolVisible = false;
 				this.activeSoloArtifactNativeToolKind = undefined;
-				this.clearPendingSoloArtifactToolEditor();
 				this.applySoloArtifactLayout();
-			} else {
-				// mergeGroup() restores the underlying IDE split arrangement. If a
-				// neighbor became active first, immediately reassert its maximized SOLO
-				// projection so closing one tool cannot expose those storage groups.
-				this.restoreCurrentSoloArtifactNativeToolFocus();
 			}
-			this.syncSoloArtifactEditorGroupState();
-			return;
-		}
-		if (action === 'closeItem') {
-			if ((kind === 'files' || kind === 'browser') && typeof options?.item === 'string') {
-				const group = this.soloArtifactEditorGroups.getGroup(kind);
-				const editor = this.soloArtifactEditorGroups.getEditor(kind, options.item);
-				if (group && editor) {
-					await group.closeEditor(editor);
-					if (requestSerial === this.soloArtifactToolRequestSerial) {
-						this.restoreCurrentSoloArtifactNativeToolFocus();
-						this.syncSoloArtifactEditorGroupState();
-					}
-				}
-			}
+			this.syncSoloArtifactEditorState();
 			return;
 		}
 		if (kind === 'changes') {
@@ -723,15 +546,6 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 			// native editor input, never reveal Explorer or the bottom Panel for it.
 			this.soloArtifactToolVisible = false;
 			this.activeSoloArtifactNativeToolKind = undefined;
-			this.clearPendingSoloArtifactToolEditor();
-			this.applySoloArtifactLayout();
-			return;
-		}
-
-		if (action === 'hide' || (action === 'toggle' && this.soloArtifactToolVisible && this.activeSoloArtifactNativeToolKind === kind)) {
-			this.soloArtifactToolVisible = false;
-			this.activeSoloArtifactNativeToolKind = undefined;
-			this.clearPendingSoloArtifactToolEditor();
 			this.applySoloArtifactLayout();
 			return;
 		}
@@ -749,30 +563,24 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 		}
 
 		if (action === 'new') {
-			// Closing the Browser tool releases its temporary group back to the IDE,
-			// but intentionally preserves its pages. Re-adding the tool restores that
-			// container; the item-row New action still creates a page while its group
-			// is already registered.
-			if (kind === 'browser' && !this.soloArtifactEditorGroups.getGroup(kind) && this.soloArtifactEditorGroups.hasEditors(kind)) {
-				await this.activateSoloArtifactToolEditor(kind, undefined, requestSerial);
-				return;
-			}
-			// Switch to the dedicated group before revealing the host. This keeps
-			// same-kind New operations stable and cannot expose an IDE editor.
 			this.activeSoloArtifactNativeToolKind = kind;
 			this.soloArtifactToolVisible = true;
-			this.ensureSoloArtifactToolGroup(kind);
+			await this.soloArtifactEditorGroups.activate(kind);
 			this.applySoloArtifactLayout();
 			try {
-				await this.createSoloArtifactToolEditor(kind);
+				if (kind === 'browser') {
+					await this.soloArtifactEditorGroups.openNewBrowser();
+				} else {
+					await this.commandService.executeCommand(QUICK_OPEN_COMMAND_ID);
+				}
 				if (requestSerial === this.soloArtifactToolRequestSerial && this.activeSoloArtifactNativeToolKind === kind) {
 					this.applySoloArtifactLayout();
+					this.layoutService.focusPart(Parts.EDITOR_PART, mainWindow);
 				}
 			} catch (error) {
 				if (requestSerial === this.soloArtifactToolRequestSerial) {
 					this.activeSoloArtifactNativeToolKind = undefined;
 					this.soloArtifactToolVisible = false;
-					this.clearPendingSoloArtifactToolEditor();
 					this.applySoloArtifactLayout();
 				}
 				throw error;
@@ -780,7 +588,7 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 			return;
 		}
 
-		await this.activateSoloArtifactToolEditor(kind, options?.item, requestSerial);
+		await this.activateSoloArtifactToolEditor(kind, requestSerial);
 	}
 
 	private captureSoloIdeConfiguration(): void {
@@ -972,10 +780,6 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 				this.editorSizeBeforeSolo = this.layoutService.getSize(Parts.EDITOR_PART);
 				this.auxiliaryBarSizeBeforeSolo = this.layoutService.getSize(Parts.AUXILIARYBAR_PART);
 				this.panelSizeBeforeSolo = this.layoutService.getSize(Parts.PANEL_PART);
-				const mainEditorPart = this.editorGroupsService.mainPart;
-				this.soloIdeActiveEditorGroup = mainEditorPart.activeGroup;
-				this.soloIdeEditorLayout = mainEditorPart.getLayout();
-				this.soloIdeEditorGroupWasMaximized = mainEditorPart.hasMaximizedGroup();
 				this.captureSoloIdeConfiguration();
 				await this.closeSoloQuickInputLayers();
 				await this.commandService.executeCommand('chipos.chatView.focus');
@@ -1021,16 +825,12 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 				}
 				this.inlineSoloMode.set(true);
 				root.classList.add('chipos-solo-mode');
-				this.layoutService.setSize(Parts.AUXILIARYBAR_PART, {
-					width: mainWindow.innerWidth,
-					height: this.layoutService.getSize(Parts.AUXILIARYBAR_PART).height,
-				});
 				this.layoutService.layout();
-				const groupedKinds = this.soloArtifactEditorGroups.groupExistingEditors();
+				const groupedKinds = await this.soloArtifactEditorGroups.enter();
 				const savedEditorKind = this.activeSoloArtifactNativeToolKind === 'files' || this.activeSoloArtifactNativeToolKind === 'browser'
 					? this.activeSoloArtifactNativeToolKind
 					: undefined;
-				const preferredEditorKind = (activeEditorKindBeforeSolo === 'files' || activeEditorKindBeforeSolo === 'browser') && groupedKinds.has(activeEditorKindBeforeSolo)
+				const preferredEditorKind = activeEditorKindBeforeSolo && groupedKinds.has(activeEditorKindBeforeSolo)
 					? activeEditorKindBeforeSolo
 					: savedEditorKind && groupedKinds.has(savedEditorKind)
 						? savedEditorKind
@@ -1039,9 +839,9 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 					this.activeSoloArtifactNativeToolKind = preferredEditorKind;
 					this.soloArtifactToolVisible = true;
 				}
-				this.syncSoloArtifactEditorGroupState();
+				this.syncSoloArtifactEditorState();
 				await this.restoreSoloArtifactTool();
-				this.syncSoloArtifactEditorGroupState();
+				this.syncSoloArtifactEditorState();
 			} else {
 				if (hostHandle) {
 					this.soloHostTransition.stage(hostHandle);
@@ -1052,12 +852,12 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 				}
 				await this.restoreSoloIdeConfiguration();
 				await this.ensureIdeSideBarOrder();
+				await this.soloArtifactEditorGroups.leave();
 
 				// Keep the outgoing SOLO presentation fixed through asynchronous
 				// configuration work. Commit the IDE grid and arm its paused first
 				// keyframe in one task so no target-layout frame can flash first.
 				this.resetSoloArtifactLayout(root);
-				this.releaseSoloArtifactToolGroups();
 				this.layoutService.setPartHidden(!this.editorWasVisible, Parts.EDITOR_PART);
 				this.layoutService.setPartHidden(!this.sideBarWasVisible, Parts.SIDEBAR_PART);
 				this.layoutService.setPartHidden(!showPanelInIde, Parts.PANEL_PART);
@@ -1104,30 +904,37 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 			}
 			committed = true;
 		} finally {
-			if (!committed) {
-				// Timeouts and cancelled iframe animations still converge to the actual
-				// Workbench state instead of leaving transforms or a half-switched body.
-				await this.commandService.executeCommand('chipos.setSurfaceMode', {
-					conversationWidth: Math.max(1, this.soloConversationWidth),
-					mode: this.inlineSoloMode.get() ? 'solo' : 'ide',
-					phase: 'commit',
-					transitionId,
-					viewportWidth: Math.max(1, mainWindow.innerWidth),
-				});
+			try {
+				if (!committed) {
+					// Timeouts and cancelled iframe animations still converge to the actual
+					// Workbench state instead of leaving transforms or a half-switched body.
+					try {
+						await this.commandService.executeCommand('chipos.setSurfaceMode', {
+							conversationWidth: Math.max(1, this.soloConversationWidth),
+							mode: this.inlineSoloMode.get() ? 'solo' : 'ide',
+							phase: 'commit',
+							transitionId,
+							viewportWidth: Math.max(1, mainWindow.innerWidth),
+						});
+					} catch (error) {
+						onUnexpectedError(error);
+					}
+				}
+				if (hostHandle) {
+					this.soloHostTransition.release(hostHandle, this.inlineSoloMode.get() === true);
+				} else {
+					this.soloHostTransition.cancel();
+				}
+				if (!enteringSolo && this.inlineSoloMode.get() === false && !showPanelInIde) {
+					this.layoutService.setPartHidden(true, Parts.PANEL_PART);
+					this.layoutService.layout();
+					await this.waitForStableIdeLayout();
+				}
+			} finally {
+				panelGuard?.dispose();
+				root.classList.remove('chipos-ide-panel-target-hidden');
+				this.transitioning = false;
 			}
-			if (hostHandle) {
-				this.soloHostTransition.release(hostHandle, this.inlineSoloMode.get() === true);
-			} else {
-				this.soloHostTransition.cancel();
-			}
-			if (!enteringSolo && this.inlineSoloMode.get() === false && !showPanelInIde) {
-				this.layoutService.setPartHidden(true, Parts.PANEL_PART);
-				this.layoutService.layout();
-				await this.waitForStableIdeLayout();
-			}
-			panelGuard?.dispose();
-			root.classList.remove('chipos-ide-panel-target-hidden');
-			this.transitioning = false;
 		}
 	}
 }

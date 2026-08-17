@@ -59,11 +59,23 @@ class FakeElement {
 	}
 
 	click() {
-		this.listeners.get('click')?.({ stopPropagation() { } });
+		this.listeners.get('click')?.({ target: this, stopPropagation() { } });
+	}
+
+	contains(target) {
+		return target === this || this.children.some(child => child?.contains?.(target));
+	}
+
+	focus() {
+		globalThis.document.activeElement = this;
 	}
 
 	getBoundingClientRect() {
 		return this.rect;
+	}
+
+	getAttribute(name) {
+		return this.attributes.get(name);
 	}
 
 	replaceChildren(...children) {
@@ -78,7 +90,6 @@ class FakeElement {
 function createHarness() {
 	const ids = [
 		'soloArtifactAddTool',
-		'soloArtifactChrome',
 		'soloArtifactCollapse',
 		'soloArtifactEditorCompanionActions',
 		'soloArtifactMain',
@@ -89,7 +100,6 @@ function createHarness() {
 		'soloArtifactRestore',
 		'soloArtifactToggleBottomPanel',
 		'soloArtifactToggleRightSideBar',
-		'soloArtifactToolItemTabs',
 		'soloArtifactToolTabs',
 	];
 	const elements = new Map(ids.map(id => [id, new FakeElement(id)]));
@@ -140,11 +150,13 @@ test('Artifact Tool types are singleton containers and remain absent from Add To
 			actions: toolMessages.map(message => message.payload.action),
 			kind,
 			openKinds: menuMessage?.payload.openKinds,
+			position: menuMessage && { x: menuMessage.payload.x, y: menuMessage.payload.y },
 			tabCount: elements.get('soloArtifactToolTabs').children.length,
 		}, {
 			actions: [kind === 'files' ? 'activate' : 'new', 'activate'],
 			kind,
 			openKinds: [kind],
+			position: { x: 100, y: 24 },
 			tabCount: 1,
 		});
 	}
@@ -166,21 +178,22 @@ test('switching native tools keeps one continuous viewport without a pre-hide la
 	});
 });
 
-test('native viewport starts below the complete Artifact chrome', () => {
+test('native viewport receives the exact Artifact Main bounds', () => {
 	const { elements, messages, region } = createHarness();
-	elements.get('soloArtifactRegion').rect = { bottom: 900, height: 900, left: 0, right: 100, top: 10, width: 100 };
-	elements.get('soloArtifactChrome').rect = { bottom: 70, height: 60, left: 0, right: 100, top: 10, width: 100 };
-	// The active item row is already in flex layout, but its parent can still
-	// expose the previous ResizeObserver measurement for this frame.
-	elements.get('soloArtifactMain').rect = { bottom: 900, height: 795, left: 0, right: 100, top: 105, width: 100 };
+	elements.get('soloArtifactMain').rect = { bottom: 795, height: 640, left: 721, right: 1440, top: 155, width: 719 };
 	messages.length = 0;
 
 	region.flushLayout(true);
 
-	assert.equal(messages.findLast(message => message.type === 'soloArtifactLayout')?.payload.barHeight, 95);
+	assert.deepStrictEqual(messages.findLast(message => message.type === 'soloArtifactLayout')?.payload.mainBounds, {
+		height: 640,
+		left: 721,
+		top: 155,
+		width: 719,
+	});
 });
 
-test('closing the active tool activates its neighbor before releasing the old container', () => {
+test('closing the active tool activates its neighbor before hiding the old entry', () => {
 	const { choices, elements, messages } = createHarness();
 	choices[2].click();
 	choices[1].click();
@@ -197,68 +210,48 @@ test('closing the active tool activates its neighbor before releasing the old co
 	);
 });
 
-test('preview item tabs share registered new and close actions', () => {
+test('editor state selects the outer tool without drawing item tabs', () => {
 	const { choices, elements, handlers, messages } = createHarness();
 	choices[2].click();
-	handlers.get('soloArtifactToolState')?.({
+	handlers.get('soloArtifactEditorState')?.({
 		activeKind: 'browser',
-		groups: [{
-			activeItemId: 'browser:second',
-			items: [
-				{ id: 'browser:first', label: 'First page' },
-				{ id: 'browser:second', label: 'Second page' },
-			],
-			kind: 'browser',
-			supportsCloseItem: true,
-			supportsNewItem: true,
-		}],
-		replaceEditorGroups: true,
+		hasBrowserEditors: true,
+		hasEditorEditors: true,
 	});
 	messages.length = 0;
 
 	elements.get('soloArtifactNewToolItem').click();
-	const firstItemShell = elements.get('soloArtifactToolItemTabs').children[0];
-	firstItemShell.children[1].click();
 
 	assert.deepStrictEqual({
-		activeSelected: elements.get('soloArtifactToolItemTabs').children[1].children[0].attributes.get('aria-selected'),
 		newHidden: elements.get('soloArtifactNewToolItem').classList.contains('hidden'),
+		tabCount: elements.get('soloArtifactToolTabs').children.length,
 		tools: messages.filter(message => message.type === 'soloArtifactTool').map(message => message.payload),
 	}, {
-		activeSelected: 'true',
 		newHidden: false,
-		tools: [
-			{ action: 'new', kind: 'browser' },
-			{ action: 'closeItem', item: 'browser:first', kind: 'browser' },
-		],
+		tabCount: 1,
+		tools: [{ action: 'new', kind: 'browser' }],
 	});
+	assert.doesNotMatch(artifactRegionSource, /soloArtifactToolItemTabs|closeItem|activeItemId|replaceEditorGroups/);
 });
 
-test('preview item controls follow adapter capabilities from tool state', () => {
+test('closing a tool never closes or identifies a native editor input', () => {
 	const { choices, elements, handlers, messages } = createHarness();
 	choices[2].click();
-	handlers.get('soloArtifactToolState')?.({
-		activeKind: 'browser',
-		groups: [{
-			activeItemId: 'browser:only',
-			items: [{ id: 'browser:only', label: 'Only page' }],
-			kind: 'browser',
-			supportsCloseItem: false,
-			supportsNewItem: false,
-		}],
-		replaceEditorGroups: true,
-	});
 	messages.length = 0;
 
-	elements.get('soloArtifactNewToolItem').click();
-
-	assert.deepStrictEqual({
-		closeControlCount: elements.get('soloArtifactToolItemTabs').children[0].children.length,
-		newHidden: elements.get('soloArtifactNewToolItem').classList.contains('hidden'),
-		toolMessages: messages.filter(message => message.type === 'soloArtifactTool'),
-	}, {
-		closeControlCount: 1,
-		newHidden: true,
-		toolMessages: [],
+	const [browserShell] = elements.get('soloArtifactToolTabs').children;
+	browserShell.children[1].click();
+	handlers.get('soloArtifactEditorState')?.({
+		hasBrowserEditors: true,
+		hasEditorEditors: false,
 	});
+	choices[2].click();
+
+	assert.deepStrictEqual(
+		messages.filter(message => message.type === 'soloArtifactTool').map(message => message.payload),
+		[
+			{ action: 'close', kind: 'browser' },
+			{ action: 'activate', kind: 'browser' },
+		],
+	);
 });

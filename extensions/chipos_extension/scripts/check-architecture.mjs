@@ -38,7 +38,7 @@ for (const regionName of ['History', 'Conversation', 'Artifact']) {
 assert(html.includes('id="soloConversationExitToIde"'), 'Conversation Bar is missing soloConversationExitToIde.');
 assert(html.includes('id="soloConversationExitToIde" class="solo-bar-action solo-surface-mode-switcher" type="button" role="switch" aria-checked="true"'), 'Solo Surface mode control must expose the active SOLO switch state.');
 assert(html.includes('id="soloConversationTitleActions"'), 'Conversation Bar is missing the shared title actions.');
-for (const artifactBarPart of ['soloArtifactToolTabs', 'soloArtifactAddTool', 'soloArtifactActiveToolBar', 'soloArtifactToolItemTabs', 'soloArtifactNewToolItem', 'soloArtifactEditorCompanionActions', 'soloArtifactCollapse']) {
+for (const artifactBarPart of ['soloArtifactToolTabs', 'soloArtifactAddTool', 'soloArtifactActiveToolBar', 'soloArtifactNewToolItem', 'soloArtifactEditorCompanionActions', 'soloArtifactCollapse']) {
 	assert(html.includes(`id="${artifactBarPart}"`), `Artifact Bar is missing ${artifactBarPart}.`);
 }
 assert(html.includes('<strong>Artifact</strong>'), 'Artifact Bar must keep the fixed Artifact title.');
@@ -64,29 +64,33 @@ for (const eventName of ['soloArtifactToolMenu', 'soloArtifactToolMenuSelection'
 	assert(frontendBundle.includes(eventName), `Frontend bundle is missing ${eventName}.`);
 	assert(backendBundle.includes(eventName), `Backend bundle is missing ${eventName}.`);
 }
-assert(backendBundle.includes('soloArtifactEditorGroupState'), 'Backend bundle is missing the editor-group state bridge.');
-assert(frontendBundle.includes('soloArtifactToolState'), 'Frontend bundle is missing the editor-group state projection.');
+assert(backendBundle.includes('soloArtifactEditorState'), 'Backend bundle is missing the editor state bridge.');
+assert(frontendBundle.includes('soloArtifactEditorState'), 'Frontend bundle is missing the editor state projection.');
 assert(!css.includes('.solo-artifact-tool-menu {'), 'Add Tool must use the Workbench overlay instead of a Webview-local menu.');
-assert(css.includes('flex: 0 0 var(--solo-title-bar-height, 35px);'), 'Artifact Tool Tabs must share the top Title Bar height.');
+assert(css.includes('height: var(--solo-title-bar-height, 35px);'), 'Artifact Tool Tabs must share the top Title Bar height.');
 assert(frontendBundle.includes('solo-artifact-has-active-tool-bar'), 'Artifact must suppress an empty Active Tool Bar.');
-assert(frontendBundle.includes('kind === "files" ? "activate" : "new"'), 'Editor must open the default Workbench state without forcing Quick Open.');
+assert(frontendBundle.includes('kind === "files"') && frontendBundle.includes('? "activate" : "new"'), 'Editor must open the default Workbench state without forcing Quick Open.');
 assert(frontendBundle.includes('toolGroups.has(kind)') && frontendBundle.includes('activateTool(kind)'), 'Artifact Tool types must activate their singleton container instead of creating duplicates.');
 assert(frontendBundle.includes('openKinds: Array.from(toolGroups.keys())'), 'Add Tool must report open singleton containers for menu filtering.');
-assert(frontendBundle.includes('closeItem') && frontendBundle.includes('supportsNewItem'), 'Preview Tool Item Tabs must expose registered new and close actions.');
-assert(frontendBundle.includes('Math.max(chromeRect.bottom, mainRect.top)'), 'Native Artifact viewports must start below the complete dynamic chrome.');
+assert(!frontendBundle.includes('closeItem') && !frontendBundle.includes('soloArtifactToolItemTabs'), 'Artifact must leave editor item tabs and close actions to the native EditorPart.');
+assert(frontendBundle.includes('supportsNewItem'), 'Editor and Browser must retain their native new-item entry.');
+assert(frontendBundle.includes('mainBounds') && frontendBundle.includes('main.getBoundingClientRect()'), 'Native Artifact viewports must use the exact Artifact Main rectangle.');
 const activateNeighborIndex = frontendBundle.indexOf('sendTool(activeToolKind, "activate"');
-assert(activateNeighborIndex >= 0 && activateNeighborIndex < frontendBundle.indexOf('action: "close", kind', activateNeighborIndex), 'Closing an Artifact Tool must activate its neighbor before releasing the old Editor Group.');
+assert(activateNeighborIndex >= 0 && activateNeighborIndex < frontendBundle.indexOf('action: "close", kind', activateNeighborIndex), 'Closing an Artifact Tool must activate its neighbor before hiding the old outer entry.');
 assert(frontendBundle.includes('onApplied: (force) => flushLayout(force)'), 'Artifact sash geometry must reach native Workbench Parts without a second animation frame.');
 assert(backendBundle.includes('openKinds: Array.from(new Set(openKinds))'), 'The backend must relay a validated, deduplicated Add Tool state.');
 assert(workbenchContribution.includes("kind: 'terminal'") && workbenchContribution.includes('soloArtifactParts.register'), 'Terminal must register its shared Workbench Part projection.');
 assert(partRegistry.includes('shouldRestorePartVisible') && partRegistry.includes('revealInIdeAfterUse'), 'Workbench Part projections must preserve SOLO-created native content in IDE.');
-assert(editorGroupRegistry.includes('originalEditorPlacements') && editorGroupRegistry.includes('restoreOriginalEditorPlacements'), 'Editor-backed Artifact tools must restore their original IDE group placement.');
-assert(editorGroupRegistry.includes('enforcePartOptions({ closeEmptyGroups: false })'), 'SOLO grouping must retain empty original IDE groups until their editors are restored.');
+assert(editorGroupRegistry.includes('editor.editorId ?? editor.typeId'), 'Editor projection must classify inputs by editor metadata.');
+assert(editorGroupRegistry.includes('originalEditorPlacements') && editorGroupRegistry.includes('originalGroupLockStates'), 'SOLO grouping must capture the complete IDE placement state.');
+assert(editorGroupRegistry.includes('enforcePartOptions({ closeEmptyGroups: false })'), 'SOLO grouping must retain original empty IDE groups until restoration.');
+assert(editorGroupRegistry.includes('GroupsArrangement.MAXIMIZE') && editorGroupRegistry.includes('ensureGroup(kind'), 'SOLO must expose one maximized native Editor Group per type.');
+assert(editorGroupRegistry.indexOf('await target.openEditor(editor') < editorGroupRegistry.indexOf('await source.closeEditor(editor'), 'Editor relocation must open the target before closing the source.');
+assert(editorGroupRegistry.includes('this.originalEditorPlacements.has(editor)') && editorGroupRegistry.includes('mainPart.applyLayout(this.originalLayout)'), 'SOLO must merge new inputs and restore the captured IDE layout.');
+assert(workbenchContribution.includes('soloArtifactEditorGroups.routeEditor') && workbenchContribution.includes('soloArtifactEditorGroups.enter()') && workbenchContribution.includes('soloArtifactEditorGroups.leave()'), 'Workbench must route editors through the complete SOLO group lifecycle.');
+assert(workbenchContribution.includes('onWillShutdown') && workbenchContribution.includes('join.chiposSoloArtifactEditorGroups'), 'Temporary SOLO groups must be released before workbench persistence.');
 assert(!editorGroupRegistry.includes("viewState: { url: 'about:blank' }"), 'SOLO Browser new tabs must keep the native Integrated Browser empty-tab state.');
-const releaseArtifactGroupIndex = workbenchContribution.indexOf('this.soloArtifactEditorGroups.release(kind, true);');
-const restoreProjectionIndex = workbenchContribution.indexOf('this.restoreCurrentSoloArtifactNativeToolFocus();', releaseArtifactGroupIndex);
-const syncGroupStateIndex = workbenchContribution.indexOf('this.syncSoloArtifactEditorGroupState();', releaseArtifactGroupIndex);
-assert(releaseArtifactGroupIndex >= 0 && restoreProjectionIndex > releaseArtifactGroupIndex && restoreProjectionIndex < syncGroupStateIndex, 'Closing a temporary Artifact Group must restore the active maximized projection before syncing state.');
+assert(!editorGroupRegistry.includes('moveEditor('), 'SOLO relocation must not use moveEditor because it pins native previews.');
 for (const geometryField of ['conversationBounds', 'conversationWidth', 'viewportHeight', 'viewportWidth', '--solo-conversation-width', '--solo-viewport-width']) {
 	assert(frontendBundle.includes(geometryField), `Frontend bundle is missing transition geometry field ${geometryField}.`);
 }

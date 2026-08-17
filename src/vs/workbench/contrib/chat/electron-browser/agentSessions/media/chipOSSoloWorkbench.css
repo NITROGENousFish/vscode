@@ -13,25 +13,6 @@ html.chipos-ide-panel-target-hidden .monaco-workbench .part.panel {
 	display: none !important;
 }
 
-/* Artifact projects use one shared Editor-style tab row in the Webview chrome.
- * Hide the duplicate native title for the selected, maximized Artifact group;
- * the EditorPart continues to own and render the actual input below it. */
-html.chipos-solo-mode .monaco-workbench .part.editor .editor-group-container:has(> .title .tab.active[aria-label="Chip OS Solo"]) > .title {
-	display: none;
-}
-
-html.chipos-solo-mode .monaco-workbench .part.editor .editor-group-container:has(> .title .tab.active[aria-label="Chip OS Solo"]) > .editor-container {
-	height: 100% !important;
-}
-
-html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-editor-visible .monaco-workbench .part.editor .editor-group-container > .title {
-	display: none !important;
-}
-
-html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-editor-visible .monaco-workbench .part.editor .editor-group-container > .editor-container {
-	height: 100% !important;
-}
-
 /* The grid keeps an editor as its invisible center anchor because it does not
  * permit every center part to be hidden. The fixed ChipOS surface covers it;
  * it never receives pointer or keyboard input in SOLO. */
@@ -45,12 +26,12 @@ html.chipos-solo-mode .monaco-workbench .part.editor {
  * Editor alone embeds the native status bar in its tool viewport. */
 html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-editor-visible .monaco-workbench .part.editor {
 	position: fixed !important;
-	top: var(--chipos-solo-artifact-bar-height, 0px) !important;
-	right: var(--chipos-solo-artifact-side-bar-width, 0px) !important;
-	bottom: calc(var(--chipos-solo-artifact-bottom-panel-height, 0px) + var(--chipos-solo-artifact-status-bar-height, 0px)) !important;
-	left: auto !important;
-	width: calc(var(--chipos-solo-artifact-width, 360px) - var(--chipos-solo-artifact-side-bar-width, 0px)) !important;
-	height: auto !important;
+	top: var(--chipos-solo-artifact-main-top, 0px) !important;
+	right: auto !important;
+	bottom: auto !important;
+	left: var(--chipos-solo-artifact-main-left, 0px) !important;
+	width: calc(var(--chipos-solo-artifact-main-width, 0px) - var(--chipos-solo-artifact-side-bar-width, 0px)) !important;
+	height: calc(var(--chipos-solo-artifact-main-height, 0px) - var(--chipos-solo-artifact-bottom-panel-height, 0px) - var(--chipos-solo-artifact-status-bar-height, 0px)) !important;
 	transform: none !important;
 	visibility: visible;
 	pointer-events: auto;
@@ -59,20 +40,14 @@ html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-edi
 	border-left: 1px solid var(--vscode-editorGroup-border);
 }
 
-/* Browser is a pure page viewport in Artifact. Keep its tab close buttons and
- * in-page navigation toolbar, but remove generic editor split/more actions. */
-html.chipos-solo-mode.chipos-solo-artifact-browser-visible .monaco-workbench .part.editor .editor-group-container > .title .editor-actions {
-	display: none !important;
-}
-
 html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-side-bar-visible .monaco-workbench .part.sidebar {
 	position: fixed !important;
-	top: var(--chipos-solo-artifact-bar-height, 0px) !important;
-	right: 0 !important;
-	bottom: var(--chipos-solo-artifact-status-bar-height, 0px) !important;
-	left: auto !important;
+	top: var(--chipos-solo-artifact-main-top, 0px) !important;
+	right: auto !important;
+	bottom: auto !important;
+	left: calc(var(--chipos-solo-artifact-main-left, 0px) + var(--chipos-solo-artifact-main-width, 0px) - var(--chipos-solo-artifact-side-bar-width, 0px)) !important;
 	width: var(--chipos-solo-artifact-side-bar-width, 240px) !important;
-	height: auto !important;
+	height: calc(var(--chipos-solo-artifact-main-height, 0px) - var(--chipos-solo-artifact-status-bar-height, 0px)) !important;
 	transform: none !important;
 	visibility: visible;
 	pointer-events: auto;
@@ -82,11 +57,11 @@ html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-sid
 
 html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-bottom-panel-visible .monaco-workbench .part.panel {
 	position: fixed !important;
-	top: auto !important;
-	right: var(--chipos-solo-artifact-side-bar-width, 0px) !important;
-	bottom: var(--chipos-solo-artifact-status-bar-height, 0px) !important;
-	left: auto !important;
-	width: calc(var(--chipos-solo-artifact-width, 360px) - var(--chipos-solo-artifact-side-bar-width, 0px)) !important;
+	top: calc(var(--chipos-solo-artifact-main-top, 0px) + var(--chipos-solo-artifact-main-height, 0px) - var(--chipos-solo-artifact-bottom-panel-height, 0px) - var(--chipos-solo-artifact-status-bar-height, 0px)) !important;
+	right: auto !important;
+	bottom: auto !important;
+	left: var(--chipos-solo-artifact-main-left, 0px) !important;
+	width: calc(var(--chipos-solo-artifact-main-width, 0px) - var(--chipos-solo-artifact-side-bar-width, 0px)) !important;
 	height: var(--chipos-solo-artifact-bottom-panel-height, 260px) !important;
 	transform: none !important;
 	visibility: visible;
@@ -106,8 +81,8 @@ html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-ter
 html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-terminal-visible .monaco-workbench .part.panel {
 	display: flex !important;
 	flex-direction: column;
-	top: var(--chipos-solo-artifact-bar-height, 0px) !important;
-	height: auto !important;
+	top: var(--chipos-solo-artifact-main-top, 0px) !important;
+	height: var(--chipos-solo-artifact-main-height, 0px) !important;
 }
 
 /* The Workbench grid still owns the Panel's IDE dimensions. Once the Panel is
@@ -131,12 +106,12 @@ html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-ter
  * preference for either tool. */
 html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-editor-visible:not(.chipos-solo-artifact-browser-visible) .monaco-workbench .part.statusbar {
 	position: fixed !important;
-	top: auto !important;
-	right: 0 !important;
-	bottom: 0 !important;
-	left: auto !important;
+	top: calc(var(--chipos-solo-artifact-main-top, 0px) + var(--chipos-solo-artifact-main-height, 0px) - var(--chipos-solo-artifact-status-bar-height, 0px)) !important;
+	right: auto !important;
+	bottom: auto !important;
+	left: var(--chipos-solo-artifact-main-left, 0px) !important;
 	box-sizing: border-box;
-	width: var(--chipos-solo-artifact-width, 360px) !important;
+	width: var(--chipos-solo-artifact-main-width, 0px) !important;
 	height: var(--chipos-solo-artifact-status-bar-height, 22px) !important;
 	transform: none !important;
 	visibility: visible !important;

@@ -223,9 +223,9 @@ export class ChatPanelProvider implements vscode.WebviewViewProvider {
     this._postToWebview({ type: 'soloArtifactToolMenuSelection', data: { kind } });
   }
 
-  setSoloArtifactEditorGroupState(state: unknown): void {
+  setSoloArtifactEditorState(state: unknown): void {
     if (typeof state === 'object' && state !== null) {
-      this._postToWebview({ type: 'soloArtifactToolState', data: state });
+      this._postToWebview({ type: 'soloArtifactEditorState', data: state });
     }
   }
 
@@ -667,14 +667,11 @@ export class ChatPanelProvider implements vscode.WebviewViewProvider {
           console.warn(`[ChipOS] Ignoring unknown SOLO tool kind '${kind}'`);
           break;
         }
-        const action = data.action === 'new' || data.action === 'close' || data.action === 'closeItem' ? data.action : 'activate';
-        const options: { action: 'new' | 'activate' | 'close' | 'closeItem'; item?: unknown; kind: SoloArtifactToolKind } = {
+        const action = data.action === 'new' || data.action === 'close' ? data.action : 'activate';
+        const options: { action: 'new' | 'activate' | 'close'; kind: SoloArtifactToolKind } = {
           action,
           kind,
         };
-        if (data.item !== undefined) {
-          options.item = data.item;
-        }
         try {
           await vscode.commands.executeCommand('workbench.action.chipos.soloArtifactTool', options);
         } catch (error) {
@@ -704,15 +701,22 @@ export class ChatPanelProvider implements vscode.WebviewViewProvider {
 
       case 'soloArtifactLayout': {
         const data = typeof msg.data === 'object' && msg.data ? msg.data as Record<string, unknown> : msg;
-        const width = Number(data.width);
-        const barHeight = Number(data.barHeight);
+        const rawMainBounds = typeof data.mainBounds === 'object' && data.mainBounds !== null
+          ? data.mainBounds as Record<string, unknown>
+          : undefined;
+        const height = Number(rawMainBounds?.height);
+        const left = Number(rawMainBounds?.left);
+        const top = Number(rawMainBounds?.top);
+        const width = Number(rawMainBounds?.width);
+        const mainBounds = Number.isFinite(height) && Number.isFinite(left) && Number.isFinite(top) && Number.isFinite(width)
+          ? { height, left, top, width }
+          : undefined;
         try {
           await vscode.commands.executeCommand('workbench.action.chipos.soloArtifactLayout', {
-            barHeight: Number.isFinite(barHeight) ? barHeight : 0,
             bottomPanelVisible: !!data.bottomPanelVisible,
+            mainBounds,
             rightSideBarVisible: !!data.rightSideBarVisible,
             visible: !!data.visible,
-            width: Number.isFinite(width) ? width : 0,
           });
         } catch (error) {
           console.warn(`[ChipOS] SOLO tool layout relay failed: ${String(error)}`);
