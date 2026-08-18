@@ -79,11 +79,11 @@ export function createSurfaceTransition({ layout, prepareSolo }) {
 		return `translate3d(${Math.round(offset)}px, 0, 0)`;
 	}
 
-	function addTrack(target, enteringSolo, displacedTransform, displacedClipPath) {
+	function addTrack(target, enteringSolo, displacedTransform, displacedClipPath, restingClipPath = 'inset(0)') {
 		if (!target) {
 			return;
 		}
-		const resting = { transform: 'translate3d(0, 0, 0)', clipPath: 'inset(0)' };
+		const resting = { transform: 'translate3d(0, 0, 0)', clipPath: restingClipPath };
 		const displaced = { transform: displacedTransform, clipPath: displacedClipPath || 'inset(0)' };
 		const from = enteringSolo ? displaced : resting;
 		const to = enteringSolo ? resting : displaced;
@@ -115,7 +115,10 @@ export function createSurfaceTransition({ layout, prepareSolo }) {
 		addTrack(history, enteringSolo, translateX(historyOffset));
 		addTrack(element('soloHistorySash'), enteringSolo, translateX(historyOffset));
 		addTrack(element('soloHistoryRestore'), enteringSolo, translateX(historyOffset));
-		addTrack(conversation, enteringSolo, translateX(conversationOffset), conversationClip);
+		// The IDE and SOLO title bars have different vertical ownership. Animate
+		// the source clip into the full SOLO region on entry (and back on exit),
+		// so the conversation's height change stays on the same track as its slide.
+		addTrack(conversation, enteringSolo, translateX(conversationOffset), conversationClip, 'inset(0)');
 		addTrack(element('soloArtifactSash'), enteringSolo, translateX(conversationOffset));
 		addTrack(artifact, enteringSolo, translateX(conversationOffset));
 		addTrack(element('soloArtifactRestore'), enteringSolo, translateX(conversationOffset));

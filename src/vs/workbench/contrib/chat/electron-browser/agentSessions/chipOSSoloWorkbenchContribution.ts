@@ -716,14 +716,26 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 		]);
 	}
 
+	private async waitForTransitionStart(startTime: number | undefined): Promise<void> {
+		if (startTime) {
+			await new Promise<void>(resolve => mainWindow.setTimeout(resolve, Math.max(0, startTime - Date.now())));
+		}
+	}
+
 	private async closeSoloQuickInputLayers(): Promise<void> {
 		if (this.quickInputService.currentQuickInput) {
 			await this.quickInputService.cancel(QuickInputHideReason.Gesture);
 		}
 	}
 
-	private getNativeTransitionParts(): IChipOSSoloNativePart[] {
+	private getNativeTransitionParts(excludeProjectedArtifactParts = false): IChipOSSoloNativePart[] {
 		const parts: IChipOSSoloNativePart[] = [];
+		const projectedArtifactParts = new Set<Parts>([
+			Parts.STATUSBAR_PART,
+			Parts.SIDEBAR_PART,
+			Parts.EDITOR_PART,
+			Parts.PANEL_PART,
+		]);
 		for (const [part, direction] of [
 			[Parts.STATUSBAR_PART, 'down'],
 			[Parts.ACTIVITYBAR_PART, 'left'],
@@ -731,6 +743,9 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 			[Parts.EDITOR_PART, 'left'],
 			[Parts.PANEL_PART, 'left'],
 		] as const) {
+			if (excludeProjectedArtifactParts && projectedArtifactParts.has(part)) {
+				continue;
+			}
 			const element = this.layoutService.getContainer(mainWindow, part);
 			if (element) {
 				parts.push({ direction, element });
@@ -803,6 +818,10 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 				this.captureSoloIdeConfiguration();
 				await this.closeSoloQuickInputLayers();
 				await this.commandService.executeCommand('chipos.chatView.focus');
+				// Restore the last known projection before the Surface asks the Webview
+				// for its new geometry. The resulting state message can then replace it
+				// with the exact target bounds before native prepaint begins.
+				this.applySoloArtifactLayoutSnapshot(options?.soloLayout);
 			} else {
 				this.applySoloArtifactLayoutSnapshot(options?.soloLayout);
 				this.captureSoloArtifactLayoutSnapshot();
@@ -819,21 +838,14 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 				if (hostHandle) {
 					this.soloHostTransition.stage(hostHandle, sourceBounds);
 				}
-				this.soloHostTransition.prepareNativeParts(this.getNativeTransitionParts(), true);
 				await sendSurfacePhase('prepare', sourceBounds);
-				if (hostHandle) {
-					this.soloHostTransition.reveal(hostHandle);
-				}
-				const startTime = reduceMotion ? undefined : Date.now() + CHIPOS_SOLO_TRANSITION_START_DELAY;
-				await Promise.all([
-					sendSurfacePhase('animate', sourceBounds, startTime),
-					this.soloHostTransition.playNativeParts(startTime),
-				]);
 
-				// The fixed Webview now covers the window. Build the classified native
-				// editor groups underneath the completed outgoing frame, and let their
-				// content paint before the SOLO layout makes them visible.
-				this.applySoloArtifactLayoutSnapshot(options?.soloLayout);
+				// The fixed host still clips to the IDE conversation, so the target
+				// Artifact is safely obscured here. Build and paint its native editor
+				// groups before revealing either surface; this lets the Artifact chrome
+				// and the already-rendered native editor arrive as one transition.
+				root.classList.add('chipos-solo-preparing');
+				this.inlineSoloMode.set(true);
 				await this.applySoloIdeConfiguration();
 				if (this.layoutService.isAuxiliaryBarMaximized()) {
 					this.layoutService.setAuxiliaryBarMaximized(false);
@@ -861,16 +873,30 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 				if (editorKindToPrepare) {
 					await this.soloArtifactEditorGroups.activate(editorKindToPrepare);
 				}
+				this.applySoloArtifactLayout();
 				await this.waitForPaint();
 				await this.waitForPaint();
 
-				// Only expose the target geometry after the classified Editor/Browser
-				// content has completed its prepaint. The commit now moves stable pixels.
-				this.inlineSoloMode.set(true);
-				root.classList.add('chipos-solo-mode');
-				this.layoutService.layout();
-				this.applySoloArtifactLayout();
-				this.syncSoloArtifactEditorState();
+				// The projected Artifact parts already occupy their final bounds, so do
+				// not apply the outgoing IDE transform to them. Reveal them in the same
+				// frame as the Region track after they have been fully prepainted.
+				this.soloHostTransition.prepareNativeParts(this.getNativeTransitionParts(true), true);
+				if (hostHandle) {
+					this.soloHostTransition.reveal(hostHandle);
+				}
+				const startTime = reduceMotion ? undefined : Date.now() + CHIPOS_SOLO_TRANSITION_START_DELAY;
+				await Promise.all([
+					sendSurfacePhase('animate', sourceBounds, startTime),
+					this.soloHostTransition.playNativeParts(startTime),
+					(async () => {
+						await this.waitForTransitionStart(startTime);
+						root.classList.add('chipos-solo-mode');
+						root.classList.remove('chipos-solo-preparing');
+						this.layoutService.layout();
+						this.applySoloArtifactLayout();
+						this.syncSoloArtifactEditorState();
+					})(),
+				]);
 			} else {
 				if (hostHandle) {
 					this.soloHostTransition.stage(hostHandle);
@@ -961,6 +987,10 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 				}
 			} finally {
 				panelGuard?.dispose();
+				if (!committed && enteringSolo && this.inlineSoloMode.get()) {
+					root.classList.add('chipos-solo-mode');
+				}
+				root.classList.remove('chipos-solo-preparing');
 				root.classList.remove('chipos-ide-panel-target-hidden');
 				this.setGlobalModeSwitcherFloating(this.inlineSoloMode.get() === true);
 				this.transitioning = false;

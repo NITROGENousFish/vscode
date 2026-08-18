@@ -16,7 +16,8 @@ html.chipos-ide-panel-target-hidden .monaco-workbench .part.panel {
 /* The grid keeps an editor as its invisible center anchor because it does not
  * permit every center part to be hidden. The fixed ChipOS surface covers it;
  * it never receives pointer or keyboard input in SOLO. */
-html.chipos-solo-mode .monaco-workbench .part.editor {
+html.chipos-solo-mode .monaco-workbench .part.editor,
+html.chipos-solo-preparing .monaco-workbench .part.editor {
 	visibility: hidden;
 	pointer-events: none;
 }
@@ -24,7 +25,8 @@ html.chipos-solo-mode .monaco-workbench .part.editor {
 /* SOLO tools reuse native Workbench parts only inside Artifact Main. The
  * Artifact Bar owns tool tabs and the optional bottom/right expansion actions;
  * Editor alone embeds the native status bar in its tool viewport. */
-html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-editor-visible .monaco-workbench .part.editor {
+html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-editor-visible .monaco-workbench .part.editor,
+html.chipos-solo-preparing.chipos-solo-artifact-tool-visible.chipos-solo-artifact-editor-visible .monaco-workbench .part.editor {
 	position: fixed !important;
 	top: var(--chipos-solo-artifact-main-top, 0px) !important;
 	right: auto !important;
@@ -40,7 +42,8 @@ html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-edi
 	border-left: 1px solid var(--vscode-editorGroup-border);
 }
 
-html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-side-bar-visible .monaco-workbench .part.sidebar {
+html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-side-bar-visible .monaco-workbench .part.sidebar,
+html.chipos-solo-preparing.chipos-solo-artifact-tool-visible.chipos-solo-artifact-side-bar-visible .monaco-workbench .part.sidebar {
 	position: fixed !important;
 	top: var(--chipos-solo-artifact-main-top, 0px) !important;
 	right: auto !important;
@@ -55,7 +58,8 @@ html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-sid
 	border-left: 1px solid var(--vscode-editorGroup-border);
 }
 
-html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-bottom-panel-visible .monaco-workbench .part.panel {
+html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-bottom-panel-visible .monaco-workbench .part.panel,
+html.chipos-solo-preparing.chipos-solo-artifact-tool-visible.chipos-solo-artifact-bottom-panel-visible .monaco-workbench .part.panel {
 	position: fixed !important;
 	top: calc(var(--chipos-solo-artifact-main-top, 0px) + var(--chipos-solo-artifact-main-height, 0px) - var(--chipos-solo-artifact-bottom-panel-height, 0px) - var(--chipos-solo-artifact-status-bar-height, 0px)) !important;
 	right: auto !important;
@@ -73,12 +77,14 @@ html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-bot
 
 /* Terminal is itself the active Artifact feature, so its native Panel consumes
  * all of Artifact Main instead of leaving an empty editor above it. */
-html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-terminal-visible .monaco-workbench .part.editor {
+html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-terminal-visible .monaco-workbench .part.editor,
+html.chipos-solo-preparing.chipos-solo-artifact-tool-visible.chipos-solo-artifact-terminal-visible .monaco-workbench .part.editor {
 	visibility: hidden;
 	pointer-events: none;
 }
 
-html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-terminal-visible .monaco-workbench .part.panel {
+html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-terminal-visible .monaco-workbench .part.panel,
+html.chipos-solo-preparing.chipos-solo-artifact-tool-visible.chipos-solo-artifact-terminal-visible .monaco-workbench .part.panel {
 	display: flex !important;
 	flex-direction: column;
 	top: var(--chipos-solo-artifact-main-top, 0px) !important;
@@ -89,12 +95,14 @@ html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-ter
  * hosted by Terminal Artifact, make its own content box follow the fixed
  * Artifact viewport; the contribution relayouts the active terminal against
  * this box so xterm also recalculates its rows and columns. */
-html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-terminal-visible .monaco-workbench .part.panel > .title {
+html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-terminal-visible .monaco-workbench .part.panel > .title,
+html.chipos-solo-preparing.chipos-solo-artifact-tool-visible.chipos-solo-artifact-terminal-visible .monaco-workbench .part.panel > .title {
 	flex: 0 0 auto;
 	width: 100% !important;
 }
 
-html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-terminal-visible .monaco-workbench .part.panel > .content {
+html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-terminal-visible .monaco-workbench .part.panel > .content,
+html.chipos-solo-preparing.chipos-solo-artifact-tool-visible.chipos-solo-artifact-terminal-visible .monaco-workbench .part.panel > .content {
 	flex: 1 1 auto;
 	width: 100% !important;
 	height: auto !important;
@@ -104,7 +112,8 @@ html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-ter
 /* Files retains its native status context inside Artifact Main. Browser is a
  * pure page viewport and Terminal is panel-only, without mutating the IDE
  * preference for either tool. */
-html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-editor-visible:not(.chipos-solo-artifact-browser-visible) .monaco-workbench .part.statusbar {
+html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-editor-visible:not(.chipos-solo-artifact-browser-visible) .monaco-workbench .part.statusbar,
+html.chipos-solo-preparing.chipos-solo-artifact-tool-visible.chipos-solo-artifact-editor-visible:not(.chipos-solo-artifact-browser-visible) .monaco-workbench .part.statusbar {
 	position: fixed !important;
 	top: calc(var(--chipos-solo-artifact-main-top, 0px) + var(--chipos-solo-artifact-main-height, 0px) - var(--chipos-solo-artifact-status-bar-height, 0px)) !important;
 	right: auto !important;
@@ -120,8 +129,25 @@ html.chipos-solo-mode.chipos-solo-artifact-tool-visible.chipos-solo-artifact-edi
 	border-left: 1px solid var(--vscode-editorGroup-border);
 }
 
-html.chipos-solo-mode.chipos-solo-artifact-tool-visible .monaco-workbench .part.activitybar {
+html.chipos-solo-mode.chipos-solo-artifact-tool-visible .monaco-workbench .part.activitybar,
+html.chipos-solo-preparing.chipos-solo-artifact-tool-visible .monaco-workbench .part.activitybar {
 	display: none !important;
+}
+
+/* Preparation gives every native Artifact control its final layout and a paint
+ * opportunity under the clipped Webview. Keep that prepaint invisible until
+ * the same task that starts the Region slide promotes it to SOLO. */
+html.chipos-solo-preparing .monaco-workbench .part.editor,
+html.chipos-solo-preparing .monaco-workbench .part.sidebar,
+html.chipos-solo-preparing .monaco-workbench .part.panel,
+html.chipos-solo-preparing .monaco-workbench .part.statusbar {
+	visibility: hidden !important;
+	pointer-events: none !important;
+}
+
+html.chipos-solo-preparing.chipos-solo-artifact-tool-visible.chipos-solo-artifact-editor-visible:not(.chipos-solo-artifact-browser-visible) .monaco-workbench .part.statusbar {
+	visibility: hidden !important;
+	pointer-events: none !important;
 }
 
 html.chipos-solo-mode .monaco-workbench .part.titlebar,
