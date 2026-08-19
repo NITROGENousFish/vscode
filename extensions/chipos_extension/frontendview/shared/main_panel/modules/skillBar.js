@@ -7,6 +7,7 @@ let _deps;
 let _data = null;
 let _enabled = true;
 let _expanded = false;
+let _settingsLoaded = false;
 
 const EL = {};
 
@@ -14,6 +15,7 @@ export function init(deps) {
   _deps = deps;
 
   EL.bar = document.getElementById('skillBar');
+  EL.composer = document.getElementById('soloComposer');
   EL.header = document.getElementById('skillBarHeader');
   EL.toggle = document.getElementById('skillBarToggle');
   EL.switchInput = document.getElementById('skillBarSwitch');
@@ -29,6 +31,7 @@ export function init(deps) {
   });
 
   EL.switchInput.addEventListener('change', () => {
+    if (!_settingsLoaded) return;
     _enabled = EL.switchInput.checked;
     _deps.host.send('settingChange', { key: 'dynamicSkill.enabled', value: _enabled });
     _updateUI();
@@ -42,7 +45,7 @@ export function init(deps) {
   _deps.bus.on('initSettings', (msg) => {
     if (msg.data && typeof msg.data.dynamicSkillEnabled === 'boolean') {
       _enabled = msg.data.dynamicSkillEnabled;
-      EL.switchInput.checked = _enabled;
+      _settingsLoaded = true;
     }
     _updateUI();
   });
@@ -60,7 +63,10 @@ function _updateUI() {
   if (!EL.bar) return;
 
   EL.bar.classList.remove('hidden');
+  EL.composer?.classList.toggle('skill-bar-visible', !EL.bar.classList.contains('hidden'));
   EL.switchInput.checked = _enabled;
+  EL.switchInput.disabled = !_settingsLoaded;
+  EL.switchInput.setAttribute('aria-busy', String(!_settingsLoaded));
 
   const total = _data ? _data.total_skills : 0;
   EL.count.textContent = total > 0 ? `(${total} 条)` : '(暂无)';

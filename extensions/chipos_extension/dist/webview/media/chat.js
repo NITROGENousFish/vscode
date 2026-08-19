@@ -414,7 +414,7 @@
     updateStickyHeader();
   }
 
-  // ../../../vscode/extensions/chipos_extension/node_modules/marked/lib/marked.esm.js
+  // node_modules/marked/lib/marked.esm.js
   function _getDefaults() {
     return {
       async: false,
@@ -6193,10 +6193,12 @@ ${content}</tr>
   var _data = null;
   var _enabled = true;
   var _expanded = false;
+  var _settingsLoaded = false;
   var EL = {};
   function init15(deps2) {
     _deps = deps2;
     EL.bar = document.getElementById("skillBar");
+    EL.composer = document.getElementById("soloComposer");
     EL.header = document.getElementById("skillBarHeader");
     EL.toggle = document.getElementById("skillBarToggle");
     EL.switchInput = document.getElementById("skillBarSwitch");
@@ -6209,6 +6211,7 @@ ${content}</tr>
       _toggleExpand();
     });
     EL.switchInput.addEventListener("change", () => {
+      if (!_settingsLoaded) return;
       _enabled = EL.switchInput.checked;
       _deps.host.send("settingChange", { key: "dynamicSkill.enabled", value: _enabled });
       _updateUI();
@@ -6220,7 +6223,7 @@ ${content}</tr>
     _deps.bus.on("initSettings", (msg) => {
       if (msg.data && typeof msg.data.dynamicSkillEnabled === "boolean") {
         _enabled = msg.data.dynamicSkillEnabled;
-        EL.switchInput.checked = _enabled;
+        _settingsLoaded = true;
       }
       _updateUI();
     });
@@ -6234,7 +6237,10 @@ ${content}</tr>
   function _updateUI() {
     if (!EL.bar) return;
     EL.bar.classList.remove("hidden");
+    EL.composer?.classList.toggle("skill-bar-visible", !EL.bar.classList.contains("hidden"));
     EL.switchInput.checked = _enabled;
+    EL.switchInput.disabled = !_settingsLoaded;
+    EL.switchInput.setAttribute("aria-busy", String(!_settingsLoaded));
     const total = _data ? _data.total_skills : 0;
     EL.count.textContent = total > 0 ? `(${total} \u6761)` : "(\u6682\u65E0)";
     if (total === 0) {
