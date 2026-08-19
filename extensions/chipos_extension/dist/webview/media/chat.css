@@ -1089,20 +1089,22 @@ body {
 /* ================================================================
    Skill bar (inline collapsible panel above input)
    ================================================================ */
+.solo-composer {
+  --composer-gutter: 14px;
+  width: min(calc(100% - (var(--composer-gutter) * 2)), 960px);
+  margin: 0 auto 14px;
+  flex-shrink: 0;
+}
 .skill-bar {
-  margin: 0 14px;
+  margin: 0;
   border: 1px solid var(--vscode-editorWidget-border, var(--vscode-panel-border));
   border-bottom: none;
-  border-radius: 6px 6px 0 0;
+  border-radius: var(--vscode-cornerRadius-medium, 6px) var(--vscode-cornerRadius-medium, 6px) 0 0;
   background: var(--vscode-editorWidget-background);
   flex-shrink: 0;
   overflow: hidden;
 }
-.skill-bar + .input-card {
-  border-top-left-radius: 0;
-  border-top-right-radius: 0;
-}
-.skill-bar.skill-bar-collapsed + .input-card {
+.solo-composer.skill-bar-visible .input-card {
   border-top-left-radius: 0;
   border-top-right-radius: 0;
 }
@@ -1117,7 +1119,7 @@ body {
 }
 .skill-bar-header:hover { background: var(--vscode-list-hoverBackground); }
 .skill-bar-left {
-  display: flex; align-items: center; gap: 6px;
+  display: flex; align-items: center; min-width: 0; gap: 6px;
 }
 .skill-bar-icon { font-size: 13px; }
 .skill-bar-title {
@@ -1128,12 +1130,19 @@ body {
 .skill-bar-count {
   font-size: 11px;
   color: var(--vscode-disabledForeground);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .skill-bar-right {
-  display: flex; align-items: center; gap: 8px;
+  display: flex; align-items: center; flex: 0 0 auto; gap: 8px;
 }
 .skill-bar-switch-wrap {
   display: inline-flex; align-items: center; cursor: pointer;
+}
+.skill-bar-switch-wrap:has(input:disabled) {
+  cursor: wait;
+  opacity: 0.65;
 }
 .skill-bar-toggle {
   display: inline-flex; align-items: center;
@@ -1177,10 +1186,10 @@ body {
    Input card (unified card with contenteditable + toolbar)
    ================================================================ */
 .input-card {
-  margin: 0 14px 14px;
+  margin: 0;
   border: 1px solid var(--vscode-editorWidget-border, var(--vscode-panel-border));
-  border-radius: 6px;
-  background: var(--vscode-editor-background);
+  border-radius: var(--vscode-cornerRadius-medium, 6px);
+  background: var(--vscode-editorWidget-background, var(--vscode-editor-background));
   flex-shrink: 0;
   overflow: visible;
 }
@@ -1519,6 +1528,20 @@ body {
   align-items: center;
   gap: 4px;
   flex-shrink: 0;
+}
+
+@media (max-width: 520px) {
+  .solo-composer {
+    --composer-gutter: 12px;
+  }
+
+  .skill-bar-header {
+    gap: 8px;
+  }
+
+  .skill-bar-title {
+    white-space: nowrap;
+  }
 }
 
 /* Unified action button: send / spinner / stop */
@@ -2234,11 +2257,15 @@ body:not(.chipos-solo) .solo-conversation-main {
 }
 
 body.chipos-solo .assistant-messages {
-  padding-inline: clamp(24px, 6vw, 96px);
+  box-sizing: border-box;
+  width: min(calc(100% - (clamp(24px, 6vw, 96px) * 2)), 960px);
+  margin-inline: auto;
+  padding-inline: 0;
 }
 
-body.chipos-solo .input-card {
-  margin: 12px clamp(24px, 6vw, 96px) 20px;
+body.chipos-solo .solo-composer {
+  --composer-gutter: clamp(24px, 6vw, 96px);
+  margin-bottom: 20px;
 }
 
 /* Match the standard IDE part title height (PartLayout.TITLE_HEIGHT). Each

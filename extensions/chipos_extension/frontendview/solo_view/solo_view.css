@@ -85,11 +85,15 @@ body:not(.chipos-solo) .solo-conversation-main {
 }
 
 body.chipos-solo .assistant-messages {
-  padding-inline: clamp(24px, 6vw, 96px);
+  box-sizing: border-box;
+  width: min(calc(100% - (clamp(24px, 6vw, 96px) * 2)), 960px);
+  margin-inline: auto;
+  padding-inline: 0;
 }
 
-body.chipos-solo .input-card {
-  margin: 12px clamp(24px, 6vw, 96px) 20px;
+body.chipos-solo .solo-composer {
+  --composer-gutter: clamp(24px, 6vw, 96px);
+  margin-bottom: 20px;
 }
 
 /* Match the standard IDE part title height (PartLayout.TITLE_HEIGHT). Each

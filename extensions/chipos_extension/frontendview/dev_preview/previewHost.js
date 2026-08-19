@@ -48,7 +48,7 @@
 		workspace: { mcpServers: {} },
 		resolvedPath: '/preview/.vscode/mcp.json',
 	};
-	let settingsState = { autoApproveMode: 'strict', model: 'mock-model', showThinking: true };
+	let settingsState = { autoApproveMode: 'strict', dynamicSkillEnabled: true, model: 'mock-model', showThinking: true };
 
 	document.body.classList.toggle('chipos-solo', currentSurface === 'solo');
 	document.body.classList.toggle('chipos-ide', currentSurface === 'ide');
@@ -629,7 +629,10 @@
 				dispatch('titleBarLayout', { titleBarHeight: 35, modeSwitcherLeft: 86, modeSwitcherWidth: 104 });
 				break;
 			case 'settingChange':
-				settingsState = { ...settingsState, [message.key]: message.value };
+				settingsState = message.key === 'dynamicSkill.enabled'
+					? { ...settingsState, dynamicSkillEnabled: message.value }
+					: { ...settingsState, [message.key]: message.value };
+				dispatch('initSettings', settingsState);
 				dispatch('settings_ack', { ok: true, config: settingsState });
 				break;
 			case 'searchFiles':

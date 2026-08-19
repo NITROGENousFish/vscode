@@ -170,6 +170,7 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 		if (productService.chipOSWelcome) {
 			this._register(CommandsRegistry.registerCommand(CHIPOS_TOGGLE_INLINE_SOLO_COMMAND_ID, async (_accessor, options?: IChipOSSoloTransitionOptions) => this.toggleInlineSoloMode(options)));
 			this._register(CommandsRegistry.registerCommand(CHIPOS_GET_TITLE_BAR_LAYOUT_COMMAND_ID, _accessor => this.getTitleBarLayout()));
+			this._register(this.layoutService.onDidLayoutMainContainer(() => this.refreshGlobalModeSwitcherLayout()));
 			this._register(CommandsRegistry.registerCommand(CHIPOS_SOLO_ARTIFACT_STATE_COMMAND_ID, async (_accessor, options?: IChipOSSoloArtifactStateArgs) => this.updateSoloArtifactState(options)));
 			this._register(CommandsRegistry.registerCommand(CHIPOS_SOLO_ARTIFACT_TOOL_MENU_COMMAND_ID, (_accessor, options?: IChipOSSoloArtifactToolMenuArgs) => this.showSoloArtifactToolMenu(options)));
 			this._register(this.editorService.onDidActiveEditorChange(() => {
@@ -242,9 +243,16 @@ export class ChipOSSoloWorkbenchContribution extends Disposable implements IWork
 		};
 	}
 
+	private refreshGlobalModeSwitcherLayout(): void {
+		if (!this.inlineSoloMode.get() && !mainWindow.document.documentElement.classList.contains('chipos-global-mode-switcher-floating')) {
+			return;
+		}
+		this.setGlobalModeSwitcherFloating(true);
+	}
+
 	private setGlobalModeSwitcherFloating(floating: boolean): void {
 		const root = mainWindow.document.documentElement;
-		if (floating && !root.classList.contains('chipos-global-mode-switcher-floating')) {
+		if (floating) {
 			const switcher = mainWindow.document.querySelector<HTMLElement>('.part.titlebar .chipos-mode-switcher');
 			const bounds = switcher?.getBoundingClientRect();
 			if (!bounds || bounds.width <= 0 || bounds.height <= 0) {
